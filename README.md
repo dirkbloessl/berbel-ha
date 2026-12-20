@@ -121,7 +121,7 @@ These six scenes are created when the hood is first added. You can change or del
 | Max cooking | down | Power | on, 5000 K | on, 5000 K |
 | Chill cooking | down | 1 | on, 5000 K | on, 5000 K |
 | Ambient | unchanged | unchanged | off | on, 2700 K |
-| Light | unchanged | unchanged | on, 4000 K | off |
+| Light | unchanged | unchanged | on, 2700 K | off |
 | All off | up | off | off | off |
 
 ### Example: KNX scene to hood scene
