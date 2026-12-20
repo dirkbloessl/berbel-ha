@@ -45,12 +45,14 @@ All UUIDs end in `-5745-4053-8043-62657262656c`.
 |---|---|---|---|
 | `f006f001` | Device type | read | ASCII model string, `<model>_<size>_BASE\|PLAY_<variant>`, NUL-padded |
 | `f006f004` | Key | write with response | remote key presses |
-| `f006f005` | Status | read, notify | bitmask frame, fallback when `f006f006` cannot be read |
-| `f006f006` | State | read, notify, **never write** | whole hood state, preferred source |
-| `f006f007` | Settings | read, write (read-modify-write) | user settings such as colour temperatures |
+| `f006f005` | Status | read, indicate | bitmask frame, fallback when `f006f006` cannot be read |
+| `f006f006` | State | read, indicate, **never write** | whole hood state, preferred source |
+| `f006f007` | Settings | read, write (read-modify-write), indicate | user settings such as colour temperatures |
 
-Notifications on `f006f005` and `f006f006` arrive at least after key presses (**hood**). Whether
-they also arrive for changes made on the hood's own panel is **open**.
+`f006f005`, `f006f006` and `f006f007` support indications. After subscribing, the hood indicates
+every change within a second, whether it comes from the panel, the remote or a key press over
+Bluetooth, including each step of the lift position (**hood**). It also repeats unchanged frames
+every few seconds. The remote keeps working while another device is connected (**hood**).
 
 ## Key presses (`f006f004`)
 
@@ -77,7 +79,11 @@ Behaviour to know:
 - **Fan keys are ignored while the hood is raised** (**hood**). Lower it first and wait until the
   lift has stopped.
 - **Light keys toggle** (**hood**). Read the state first and press only when it must change.
-- Holding `0x0A` for about 3 s dims the down lights on the remote (**notes**, not tried here).
+- Holding the cooktop light key on the remote dims the down lights while it is held, like a
+  one-key dimmer: each long press changes direction (brighter, then darker). Byte 4 of the state
+  frame follows the brightness (**hood**). Holding `0x0A` over Bluetooth for 3 s while the light was
+  off switched it on after about 3 s (**hood**); dimming over Bluetooth is not tried yet (**open**).
+- The remote's "A" key and two other keys changed nothing the hood reports (**hood**).
 
 ## Status frame (`f006f005`)
 
@@ -102,7 +108,7 @@ and carries no state; ignore it. Bits as `(byte, mask)`:
 |---|---|---|---|
 | 0 | Lift motion | `1` stopped, `3` up, `4` down, `5` slow up, `6` slow down | hood |
 | 1 | Lift position | `0x00` top to `0x56` bottom | hood |
-| 4 | Cooktop light brightness | `0` off, `>0` on | hood |
+| 4 | Cooktop light brightness | `0` off, `1`-`255` on, changes while dimming | hood |
 | 5 | Effect light brightness | `0` off, `>0` on (`0xFF` seen) | hood |
 | 16 | Fan level | `0` off, `1`-`3`, `4` power level | hood |
 | 17 | After-run | `1` while active | hood |

@@ -138,17 +138,26 @@ target:
 
 ## How data is updated
 
-The hood is polled over Bluetooth: every 60 seconds while it is idle, and every 15 seconds while
-the fan, after-run or lift is active and for two minutes after a command from Home Assistant.
-Changes made with the remote or the berbel app therefore show up within 15 to 60 seconds. After a
-plain poll the connection is released after 2 seconds, after a command after 20 seconds. While the
-hood stops advertising (out of range, switched off, or the app is connected) the integration does
-not try to connect and shows the entities as unavailable.
+While Home Assistant is connected, the hood reports every change by itself, whether it comes from
+its panel, the remote or Home Assistant, and Home Assistant shows it within a second.
+
+By default the connection is only held briefly, so that the berbel app can still connect: after a
+plain poll for 2 seconds, after a command for 20 seconds. In between, the hood is polled every
+60 seconds while it is idle, and every 15 seconds while the fan, after-run or lift is active and
+for two minutes after a command. Changes then show up within 15 to 60 seconds.
+
+With the option **Keep connected for live updates**, Home Assistant holds the connection all the
+time and shows every change at once. A dropped connection is reopened after 5 seconds. The berbel
+app cannot connect while this option is on.
+
+While the hood stops advertising (out of range, switched off, or the app is connected) the
+integration does not try to connect and shows the entities as unavailable.
 
 ## Known limitations
 
 - The hood takes only one Bluetooth connection. While the berbel app is connected, Home Assistant
-  cannot reach the hood, and while Home Assistant sends a command the app cannot connect.
+  cannot reach the hood, and while Home Assistant is connected the app cannot connect. The remote
+  keeps working either way.
 - The lift has no stop command: open and close always run to the end position (about 18 seconds).
 - The hood ignores fan keys while it is raised, so starting the fan lowers it first.
 - Brightness cannot be dimmed from Home Assistant; the lights are on/off with colour temperature.

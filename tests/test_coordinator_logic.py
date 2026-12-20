@@ -272,3 +272,66 @@ async def test_lift_already_at_target_does_nothing() -> None:
 
 def test_scene_from_data_keep_everything() -> None:
     assert HoodScene.from_data({}) == HoodScene()
+
+
+def test_indicated_state_updates_only_on_change() -> None:
+    coordinator = make_coordinator(FakeHood())
+    updates = []
+    coordinator.async_set_updated_data = updates.append  # type: ignore[method-assign]
+    first = BerbelState.from_frames(bytes(13), bytes(31), bytes(25))
+    coordinator._async_hood_state(first)
+    coordinator.data = first
+    coordinator._async_hood_state(BerbelState.from_frames(bytes(13), bytes(31), bytes(25)))
+    changed = bytearray(31)
+    changed[16] = 1
+    coordinator._async_hood_state(BerbelState.from_frames(bytes(13), bytes(changed), bytes(25)))
+    assert [u.fan_level for u in updates] == [0, 1]
+
+
+def _reconnect_coordinator(
+    monkeypatch: pytest.MonkeyPatch, keep: bool
+) -> tuple[coord_mod.BerbelCoordinator, list[Any], list[Any]]:
+    coordinator = make_coordinator(FakeHood())
+    coordinator.config_entry = SimpleNamespace(options={"keep_connected": keep})  # type: ignore[assignment]
+    coordinator._reconnect_timer = None
+    coordinator.hood_present = True
+    coordinator.hass = SimpleNamespace(async_create_task=lambda coro: coro.close())  # type: ignore[assignment]
+    scheduled: list[Any] = []
+    cancelled: list[Any] = []
+
+    def call_later(_hass: Any, _delay: float, action: Any) -> Any:
+        scheduled.append(action)
+        return lambda: cancelled.append(action)
+
+    monkeypatch.setattr(coord_mod, "async_call_later", call_later)
+    return coordinator, scheduled, cancelled
+
+
+def test_dropped_connection_reconnects_when_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    coordinator, scheduled, _ = _reconnect_coordinator(monkeypatch, keep=True)
+    refreshed = []
+
+    async def refresh() -> None:
+        refreshed.append(True)
+
+    coordinator.async_request_refresh = refresh  # type: ignore[method-assign]
+    coordinator._async_connection_lost()
+    coordinator._async_connection_lost()  # already scheduled
+    assert len(scheduled) == 1
+    scheduled[0](None)
+    assert coordinator._reconnect_timer is None
+
+
+def test_dropped_connection_is_left_alone_when_not_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    coordinator, scheduled, _ = _reconnect_coordinator(monkeypatch, keep=False)
+    coordinator._async_connection_lost()
+    assert scheduled == []
+
+
+def test_stop_cancels_reconnect(monkeypatch: pytest.MonkeyPatch) -> None:
+    coordinator, scheduled, cancelled = _reconnect_coordinator(monkeypatch, keep=True)
+    coordinator.async_clear_repair = lambda: None  # type: ignore[method-assign]
+    coordinator._async_connection_lost()
+    coordinator.async_stop()
+    assert cancelled == scheduled
+    assert coordinator.client.on_disconnect is None

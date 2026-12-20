@@ -39,7 +39,11 @@
           "fan_start_level": "Lüfterstufe beim Einschalten",
           "down_light_kelvin": "Farbtemperatur Downlights beim Einschalten",
           "ambient_light_kelvin": "Farbtemperatur Ambientelicht beim Einschalten",
-          "auto_lower": "Haube beim Einschalten des Lüfters automatisch absenken"
+          "auto_lower": "Haube beim Einschalten des Lüfters automatisch absenken",
+          "keep_connected": "Verbindung für Live-Updates halten (die berbel App kann sich dann nicht verbinden)"
+        },
+        "data_description": {
+          "keep_connected": "Home Assistant hält die einzige Bluetooth-Verbindung der Haube und zeigt jede Änderung sofort. Zum Benutzen der berbel App ausschalten; Änderungen erscheinen dann innerhalb von 15 bis 60 Sekunden."
         }
       }
     }

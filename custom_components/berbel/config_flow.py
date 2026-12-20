@@ -39,8 +39,10 @@ from .const import (
     CONF_COOK_LIGHT_KELVIN,
     CONF_EFFECT_LIGHT_KELVIN,
     CONF_FAN_START_LEVEL,
+    CONF_KEEP_CONNECTED,
     DEFAULT_AUTO_LOWER,
     DEFAULT_FAN_START_LEVEL,
+    DEFAULT_KEEP_CONNECTED,
     DEFAULT_LIGHT_KELVIN,
     DOMAIN,
     SUPPORTED_NAME_PREFIXES,
@@ -218,7 +220,7 @@ class BerbelConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class BerbelOptionsFlow(OptionsFlow):
-    """Defaults for switching on, and automatic lowering before the fan starts."""
+    """Defaults for switching on, automatic lowering, and the live connection."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
@@ -258,6 +260,10 @@ class BerbelOptionsFlow(OptionsFlow):
                 ): kelvin,
                 vol.Required(
                     CONF_AUTO_LOWER, default=options.get(CONF_AUTO_LOWER, DEFAULT_AUTO_LOWER)
+                ): bool,
+                vol.Required(
+                    CONF_KEEP_CONNECTED,
+                    default=options.get(CONF_KEEP_CONNECTED, DEFAULT_KEEP_CONNECTED),
                 ): bool,
             }
         )

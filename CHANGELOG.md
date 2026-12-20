@@ -13,6 +13,10 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - Protocol documentation for contributors in `docs/PROTOCOL.md` (#9).
+- Live updates: while connected, the hood's own change reports are used, so changes from the
+  panel or the remote show up within a second (#6).
+- Option "Keep connected for live updates" to hold the connection all the time (off by default,
+  because the berbel app cannot connect meanwhile).
 
 ## [1.0.0] - 2026-12-20
 
