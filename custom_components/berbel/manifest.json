@@ -1,6 +1,6 @@
 {
   "domain": "berbel",
-  "name": "berbel hood (BLE)",
+  "name": "berbel",
   "bluetooth": [
     {
       "manufacturer_id": 36876,
