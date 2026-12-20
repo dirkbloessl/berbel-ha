@@ -12,6 +12,7 @@ from homeassistant.util.percentage import percentage_to_ranged_value, ranged_val
 from .coordinator import BerbelConfigEntry
 from .entity import BerbelEntity
 
+PRESET_AFTER_RUN = "after_run"
 SPEED_RANGE = (1, 4)  # 1, 2, 3, power
 
 
@@ -30,8 +31,12 @@ async def async_setup_entry(
 class BerbelFan(BerbelEntity, FanEntity):
     _attr_speed_count = 4
     _attr_supported_features = (
-        FanEntityFeature.SET_SPEED | FanEntityFeature.TURN_ON | FanEntityFeature.TURN_OFF
+        FanEntityFeature.SET_SPEED
+        | FanEntityFeature.TURN_ON
+        | FanEntityFeature.TURN_OFF
+        | FanEntityFeature.PRESET_MODE
     )
+    _attr_preset_modes = [PRESET_AFTER_RUN]
 
     @property
     def is_on(self) -> bool | None:
@@ -45,18 +50,12 @@ class BerbelFan(BerbelEntity, FanEntity):
         return ranged_value_to_percentage(SPEED_RANGE, level) if level else 0
 
     @property
-    def extra_state_attributes(self) -> dict[str, Any]:
+    def preset_mode(self) -> str | None:
         data = self.coordinator.data
-        if not data:
-            return {}
-        return {
-            "fan_level": data.fan_level,
-            "postrun_active": data.postrun_active,
-            "raw_status": data.raw_status,
-            "raw_state": data.raw_state,
-            "raw_settings": data.raw_settings,
-            "lift_position": data.position,
-        }
+        return PRESET_AFTER_RUN if data and data.postrun_active else None
+
+    async def async_set_preset_mode(self, preset_mode: str) -> None:
+        await self.coordinator.async_start_after_run()
 
     async def async_set_percentage(self, percentage: int) -> None:
         level = (
@@ -69,7 +68,9 @@ class BerbelFan(BerbelEntity, FanEntity):
     async def async_turn_on(
         self, percentage: int | None = None, preset_mode: str | None = None, **kwargs: Any
     ) -> None:
-        if percentage is None:
+        if preset_mode == PRESET_AFTER_RUN:
+            await self.coordinator.async_start_after_run()
+        elif percentage is None:
             await self.coordinator.async_set_fan_level(1)
         else:
             await self.async_set_percentage(percentage)

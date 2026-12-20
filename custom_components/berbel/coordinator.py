@@ -11,7 +11,7 @@ from bleak.backends.device import BLEDevice
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .berbel_ble import BerbelClient, BerbelState
@@ -200,6 +200,21 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
         await self._command(run)
 
     # ---- raw buttons -----------------------------------------------------
+
+    async def async_start_after_run(self) -> None:
+        """Switch a running fan to after-run (one press of the level-0 key)."""
+
+        async def run() -> BerbelState:
+            current = await self.client.read_state(self._ble_device())
+            if current.postrun_active:
+                return current
+            if current.fan_level == 0:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN, translation_key="after_run_fan_off"
+                )
+            return await self._press_and_read(BTN_POSTRUN)
+
+        await self._command(run)
 
     async def async_press(self, code: int) -> None:
         await self._command(lambda: self._press_and_read(code))

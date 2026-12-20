@@ -31,6 +31,9 @@ async def async_setup_entry(
 
 
 class BerbelButton(BerbelEntity, ButtonEntity):
+    # Superseded by the lift cover; kept for automations that press the keys.
+    _attr_entity_registry_enabled_default = False
+
     def __init__(self, coordinator, key: str, code: int, icon: str) -> None:
         super().__init__(coordinator, key)
         self._code = code

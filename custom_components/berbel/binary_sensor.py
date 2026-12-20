@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -33,6 +34,7 @@ class BerbelPostrun(BerbelEntity, BinarySensorEntity):
 
 class BerbelMoving(BerbelEntity, BinarySensorEntity):
     _attr_device_class = BinarySensorDeviceClass.MOVING
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
     def is_on(self) -> bool | None:
