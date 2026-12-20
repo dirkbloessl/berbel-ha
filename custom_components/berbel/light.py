@@ -1,4 +1,4 @@
-"""Light entities for berbel hoods: on/off, colour temperature, brightness of the down lights."""
+"""Light entities for berbel hoods: on/off, brightness and colour temperature."""
 
 from __future__ import annotations
 
@@ -70,9 +70,9 @@ class BerbelLight(BerbelEntity, LightEntity):
         if kelvin is not None:
             await self.coordinator.async_set_light_temp(self._top, kelvin_to_raw(kelvin))
         brightness = kwargs.get(ATTR_BRIGHTNESS)
-        if brightness is not None and not self._top:
-            # Dimming switches the light on first; the ambient light has no dimming.
-            await self.coordinator.async_set_down_light_brightness(brightness)
+        if brightness is not None:
+            # Dimming switches the light on first.
+            await self.coordinator.async_set_light_brightness(self._top, brightness)
         elif not self.is_on:
             await self.coordinator.async_set_light(self._top, True)
 
