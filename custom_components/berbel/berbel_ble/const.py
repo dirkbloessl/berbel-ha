@@ -31,6 +31,16 @@ BTN_LOWER = 0x0D
 FAN_LEVEL_BUTTONS = {1: BTN_FAN_1, 2: BTN_FAN_2, 3: BTN_FAN_3, 4: BTN_FAN_POWER}
 
 BUTTON_HOLD = 0.5  # seconds between press and release
+
+# Holding the cooktop light key dims the down lights like a one-key dimmer: the
+# direction changes with every long press, and the new brightness is reported
+# after the release. Measured on a Skyline Edge Base: holds of up to 1.0 s
+# toggle the light, dimming starts after about 1.1 s at about 32 steps per second.
+DIM_START = 1.1  # seconds before dimming starts
+DIM_RATE = 32.0  # brightness steps (of 255) per second
+DIM_MIN_HOLD = 1.3  # never hold shorter, or the press switches the light
+DIM_TOLERANCE = 8  # close enough
+DIM_ATTEMPTS = 4
 GATT_TIMEOUT = 10.0  # seconds for a single read or write
 
 # Status frame bitmasks: (byte index, mask)

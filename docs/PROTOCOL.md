@@ -81,8 +81,12 @@ Behaviour to know:
 - **Light keys toggle** (**hood**). Read the state first and press only when it must change.
 - Holding the cooktop light key on the remote dims the down lights while it is held, like a
   one-key dimmer: each long press changes direction (brighter, then darker). Byte 4 of the state
-  frame follows the brightness (**hood**). Holding `0x0A` over Bluetooth for 3 s while the light was
-  off switched it on after about 3 s (**hood**); dimming over Bluetooth is not tried yet (**open**).
+  frame follows the brightness (**hood**).
+- The same works over Bluetooth with `0x0A` while the down lights are on (**hood**): a hold of up to
+  1.0 s toggles the light, longer holds dim it. Dimming starts after about 1.1 s and runs at about
+  32 steps (of 255) per second, for example 2.0 s gave 27 steps and 2.5 s gave 43. The new brightness
+  appears in byte 4 only after the release. Holding `0x0A` for 3 s while the light was off switched
+  it on (**hood**).
 - The remote's "A" key and two other keys changed nothing the hood reports (**hood**).
 
 ## Status frame (`f006f005`)

@@ -17,6 +17,8 @@ All notable changes to this project are documented here. The format follows
   panel or the remote show up within a second (#6).
 - Option "Keep connected for live updates" to hold the connection all the time (off by default,
   because the berbel app cannot connect meanwhile).
+- Brightness for the down light: the integration holds the light key like the remote does and
+  stops when the hood reports the wanted brightness.
 
 ### Removed
 

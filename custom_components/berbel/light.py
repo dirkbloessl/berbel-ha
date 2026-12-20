@@ -1,10 +1,15 @@
-"""Light entities for berbel hoods: on/off plus colour temperature."""
+"""Light entities for berbel hoods: on/off, colour temperature, brightness of the down lights."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.light import ATTR_COLOR_TEMP_KELVIN, ColorMode, LightEntity
+from homeassistant.components.light import (
+    ATTR_BRIGHTNESS,
+    ATTR_COLOR_TEMP_KELVIN,
+    ColorMode,
+    LightEntity,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -46,6 +51,13 @@ class BerbelLight(BerbelEntity, LightEntity):
         return data.light_top_on if self._top else data.light_bottom_on
 
     @property
+    def brightness(self) -> int | None:
+        data = self.coordinator.data
+        if not data:
+            return None
+        return data.brightness_top if self._top else data.brightness_bottom
+
+    @property
     def color_temp_kelvin(self) -> int | None:
         data = self.coordinator.data
         raw = None if not data else (data.temp_top if self._top else data.temp_bottom)
@@ -57,7 +69,11 @@ class BerbelLight(BerbelEntity, LightEntity):
             kelvin = self.coordinator.light_kelvin(self._top)
         if kelvin is not None:
             await self.coordinator.async_set_light_temp(self._top, kelvin_to_raw(kelvin))
-        if not self.is_on:
+        brightness = kwargs.get(ATTR_BRIGHTNESS)
+        if brightness is not None and not self._top:
+            # Dimming switches the light on first; the ambient light has no dimming.
+            await self.coordinator.async_set_down_light_brightness(brightness)
+        elif not self.is_on:
             await self.coordinator.async_set_light(self._top, True)
 
     async def async_turn_off(self, **kwargs: Any) -> None:

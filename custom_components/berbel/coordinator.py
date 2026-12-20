@@ -29,6 +29,11 @@ from .berbel_ble.const import (
     BTN_LOWER,
     BTN_POSTRUN,
     BTN_RAISE,
+    DIM_ATTEMPTS,
+    DIM_MIN_HOLD,
+    DIM_RATE,
+    DIM_START,
+    DIM_TOLERANCE,
     FAN_LEVEL_BUTTONS,
     SETTINGS_COOK_TEMP,
     SETTINGS_EFFECT_TEMP,
@@ -68,6 +73,17 @@ def _frames(state: BerbelState) -> tuple[str, str, str]:
     return state.raw_status, state.raw_state, state.raw_settings
 
 
+def _next_dim_direction(before: int, after: int | None) -> bool | None:
+    """Direction of the next long press, from what the last one did."""
+    if not after:
+        return None
+    if after != before:
+        return after < before  # it alternates
+    if before >= 255 - DIM_TOLERANCE:
+        return False  # was already at the top: it went up
+    return None
+
+
 class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
     """Polls the hood and serialises all commands on one BLE connection."""
 
@@ -88,6 +104,8 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
         self.client.on_disconnect = self._async_connection_lost
         self.client.keep_connected = self.keep_connected
         self._reconnect_timer: CALLBACK_TYPE | None = None
+        # Direction of the next long press on the cooktop light key, once known.
+        self._dim_up_next: bool | None = None
         self._failures = 0
         self._active_until = 0.0
         self._repair_timer: CALLBACK_TYPE | None = None
@@ -354,6 +372,32 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
             return current
         return await self._press_and_read(BTN_EFFECT_LIGHT if top else BTN_COOK_LIGHT)
 
+    async def _dim(self, target: int) -> BerbelState:
+        """Hold the cooktop light key until the down lights reach ``target`` (1-255)."""
+        state = await self._light(False, True)
+        for _ in range(DIM_ATTEMPTS):
+            current = state.brightness_bottom
+            if not current:
+                return state  # off, or a hood without a brightness byte
+            delta = target - current
+            if abs(delta) <= DIM_TOLERANCE:
+                return state
+            want_up = delta > 0
+            if self._dim_up_next is None or self._dim_up_next == want_up:
+                hold = max(DIM_MIN_HOLD, DIM_START + abs(delta) / DIM_RATE)
+            else:
+                hold = DIM_MIN_HOLD  # the next press goes the wrong way: keep it short
+            state = await self._press_and_read(BTN_COOK_LIGHT, hold)
+            self._dim_up_next = _next_dim_direction(current, state.brightness_bottom)
+            _LOGGER.debug(
+                "Dimmed %s -> %s (target %d, held %.1fs)",
+                current,
+                state.brightness_bottom,
+                target,
+                hold,
+            )
+        return state
+
     # ---- fan ---------------------------------------------------------------
 
     async def async_set_fan_level(self, level: int) -> None:
@@ -367,6 +411,10 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
     async def async_set_light(self, top: bool, on: bool) -> None:
         """Toggle the effect (top) or cooktop (bottom) light if it differs."""
         await self._command(lambda: self._light(top, on))
+
+    async def async_set_down_light_brightness(self, brightness: int) -> None:
+        """Dim the down lights to ``brightness`` (1-255); switches them on if needed."""
+        await self._command(lambda: self._dim(max(1, min(255, brightness))))
 
     async def async_set_light_temp(self, top: bool, value: int) -> None:
         """Set colour temperature 0 (cold) .. 250 (warm) via f006f007."""

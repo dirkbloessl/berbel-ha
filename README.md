@@ -32,7 +32,7 @@ were verified on a Skyline Edge Base.
 | Entity | What it does |
 |---|---|
 | **Fan** | Off, levels 1, 2, 3 and Power (25 / 50 / 75 / 100 %). Preset **After-run** starts the hood's after-run. Turning the fan on lowers the hood first, because the hood ignores fan commands while it is raised. |
-| **Down light** | On/off with colour temperature 2700 to 6500 K |
+| **Down light** | On/off, brightness, colour temperature 2700 to 6500 K |
 | **Ambient light** | On/off with colour temperature 2700 to 6500 K |
 | **Lift** (cover) | Open = all the way up, close = all the way down into the working position, with position and opening/closing state |
 | **Scenes** | Your own combinations of lift, fan and lights, one `scene` entity each, see [Scenes](#scenes) |
@@ -159,7 +159,9 @@ integration does not try to connect and shows the entities as unavailable.
   keeps working either way.
 - The lift has no stop command: open and close always run to the end position (about 18 seconds).
 - The hood ignores fan keys while it is raised, so starting the fan lowers it first.
-- Brightness cannot be dimmed from Home Assistant; the lights are on/off with colour temperature.
+- The down light is dimmed the way the remote does it, by holding its key, so a brightness change
+  takes a few seconds and lands within a few percent of the target. The ambient light has no
+  dimming.
 - Power, favourite and the other keys of the remote are not available, because their effect is not
   verified.
 - Fault messages are not shown yet, because no fault has been captured so far. The filter
