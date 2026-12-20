@@ -109,8 +109,9 @@ and **Delete**. Per scene you choose:
 - **Fan:** off, 1, 2, 3, Power or unchanged
 - **Down light** and **Ambient light**, separately: on with a colour temperature, off, or unchanged
 
-The scene is applied in a safe order: lower the hood, set the lights, set the fan, and raise the
-hood last.
+A scene is applied step by step: lights that switch on, lower the hood, set the fan, raise the
+hood, lights that switch off. Switching on therefore goes *lights, hood down, fan*, and switching
+off goes *fan, hood up, lights*.
 
 These six scenes are created when the hood is first added. You can change or delete them.
 

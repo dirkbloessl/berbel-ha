@@ -350,20 +350,32 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
     # ---- scenes ----------------------------------------------------------
 
     async def async_apply_scene(self, scene: HoodScene) -> None:
-        """Apply a scene in a safe order: lower, lights, fan, then raise."""
+        """Apply a scene in this order.
+
+        Lights that switch on, lower the hood, set the fan (on, change or off),
+        raise the hood, lights that switch off. So switching on goes lights,
+        lift down, fan; switching off goes fan, lift up, lights.
+        """
+        lights = [
+            (top, setting)
+            for top, setting in ((False, scene.down_light), (True, scene.ambient_light))
+            if setting is not None
+        ]
 
         async def run() -> BerbelState | None:
             state: BerbelState | None = None
+            for top, (on, raw_temp) in lights:
+                if on:
+                    state = await self._light(top, True, raw_temp)
             if scene.lift is True:
                 state = await self._lift(lower=True)
-            for top, setting in ((False, scene.down_light), (True, scene.ambient_light)):
-                if setting is not None:
-                    on, raw_temp = setting
-                    state = await self._light(top, on, raw_temp if on else None)
             if scene.fan is not None:
                 state = await self._fan_level(scene.fan)
             if scene.lift is False:
                 state = await self._lift(lower=False)
+            for top, (on, _raw_temp) in lights:
+                if not on:
+                    state = await self._light(top, False)
             return state
 
         await self._command(run)

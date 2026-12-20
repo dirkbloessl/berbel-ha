@@ -20,7 +20,8 @@ so the fan works.
 - Colour temperature (2700 to 6500 K) for the down light and the ambient light.
 - Lift as a cover entity with position and opening/closing state.
 - Scenes as config sub-entries, with six default scenes (Cooking, Max cooking, Chill cooking,
-  Ambient, Light, All off) that can be changed or deleted.
+  Ambient, Light, All off) that can be changed or deleted. Switching on runs lights, hood down,
+  fan; switching off runs fan, hood up, lights.
 - Options for the fan start level, the colour temperatures used when switching lights on, and
   automatic lowering.
 - After-run binary sensor, and diagnostic sensors for lift position and movement.
