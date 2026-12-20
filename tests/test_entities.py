@@ -101,3 +101,34 @@ async def test_filter_saturation(hass: HomeAssistant, mock_hood: AsyncMock) -> N
     await hass.async_block_till_done()
     assert hass.states.get("sensor.berbel_hood_filter_saturation").state == "37"
     assert BerbelState.from_frames(bytes(13), bytes(20)).filter_saturation is None
+
+
+async def test_down_light_brightness(hass: HomeAssistant, mock_hood: AsyncMock) -> None:
+    entry = await setup_hood(hass)
+    coordinator = entry.runtime_data
+    coordinator.async_set_updated_data(
+        BerbelState(
+            light_bottom_on=True, brightness_bottom=200, light_top_on=True, brightness_top=255
+        )
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(DOWN).attributes["brightness"] == 200
+    with (
+        patch.object(coordinator, "async_set_down_light_brightness", AsyncMock()) as dim,
+        patch.object(coordinator, "async_set_light", AsyncMock()) as switch,
+    ):
+        await call(hass, "light", "turn_on", DOWN, brightness=100)
+        dim.assert_awaited_once_with(100)
+        await call(hass, "light", "turn_on", AMBIENT, brightness=100)  # no dimming there
+        dim.assert_awaited_once()
+        switch.assert_not_awaited()  # already on
+
+
+async def test_brightness_action_reaches_the_coordinator(
+    hass: HomeAssistant, mock_hood: AsyncMock
+) -> None:
+    entry = await setup_hood(hass)
+    coordinator = entry.runtime_data
+    with patch.object(coordinator, "_dim", AsyncMock(return_value=BerbelState())) as dim:
+        await coordinator.async_set_down_light_brightness(300)
+    dim.assert_awaited_once_with(255)

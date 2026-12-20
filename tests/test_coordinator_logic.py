@@ -29,6 +29,9 @@ class FakeHood:
         self.postrun = False
         self.top = False
         self.bottom = False
+        self.brightness = 255  # down lights, while on
+        self.dim_up = True  # direction of the next long press
+        self.holds: list[float] = []
         self.presses: list[int] = []
         self.full_state = full_state
         self.settings = bytearray(25)
@@ -61,7 +64,7 @@ class FakeHood:
             state[1] = 0x30
         elif not self.raised:
             state[1] = 0x56
-        state[4] = 0xFF if self.bottom else 0
+        state[4] = self.brightness if self.bottom else 0
         state[5] = 0xFF if self.top else 0
         state[16] = self.fan
         state[17] = 1 if self.postrun else 0
@@ -81,8 +84,20 @@ class FakeHood:
     async def write_setting(self, _ble: Any, index: int, value: int) -> None:
         self.settings[index] = value
 
-    async def press(self, _ble: Any, code: int, hold: float = 0) -> None:
+    async def press(self, _ble: Any, code: int, hold: float = 0.5) -> None:
         self.presses.append(code)
+        if code == 0x0A and hold > 1.0:
+            # One-key dimmer, as measured: starts after 1.1 s, 32 steps/s, alternates.
+            self.holds.append(hold)
+            if self.bottom:
+                step = round(max(0.0, hold - 1.1) * 32)
+                self.brightness = max(
+                    10, min(255, self.brightness + (step if self.dim_up else -step))
+                )
+                self.dim_up = not self.dim_up
+            else:
+                self.bottom = True
+            return
         if code in (2, 3, 4, 5) and not self.raised and not self.moving_ticks:
             self.fan, self.postrun = code - 1, False
         elif code == 0x0C and self.fan:
@@ -335,3 +350,67 @@ def test_stop_cancels_reconnect(monkeypatch: pytest.MonkeyPatch) -> None:
     coordinator.async_stop()
     assert cancelled == scheduled
     assert coordinator.client.on_disconnect is None
+
+
+def _dimmer(hood: FakeHood) -> coord_mod.BerbelCoordinator:
+    coordinator = make_coordinator(hood)
+    coordinator._dim_up_next = None
+    return coordinator
+
+
+async def test_dim_learns_the_direction_at_full_brightness() -> None:
+    hood = FakeHood()
+    hood.bottom, hood.brightness, hood.dim_up = True, 255, True
+    coordinator = _dimmer(hood)
+    state = await coordinator._dim(128)
+    # The first long press went up (no change at 255), the next one down to the target.
+    assert abs(state.brightness_bottom - 128) <= 8
+    assert len(hood.holds) == 2
+    assert all(hold >= 1.3 for hold in hood.holds)
+
+
+async def test_dim_with_known_direction_needs_one_press() -> None:
+    hood = FakeHood()
+    hood.bottom, hood.brightness, hood.dim_up = True, 100, True
+    coordinator = _dimmer(hood)
+    coordinator._dim_up_next = True
+    state = await coordinator._dim(200)
+    assert abs(state.brightness_bottom - 200) <= 8
+    assert len(hood.holds) == 1
+    assert coordinator._dim_up_next is False
+
+
+async def test_dim_wrong_direction_first_takes_a_short_press() -> None:
+    hood = FakeHood()
+    hood.bottom, hood.brightness, hood.dim_up = True, 100, False
+    coordinator = _dimmer(hood)
+    coordinator._dim_up_next = False
+    state = await coordinator._dim(200)
+    assert abs(state.brightness_bottom - 200) <= 8
+    assert hood.holds[0] == 1.3
+
+
+async def test_dim_close_enough_sends_nothing() -> None:
+    hood = FakeHood()
+    hood.bottom, hood.brightness = True, 130
+    coordinator = _dimmer(hood)
+    await coordinator._dim(135)
+    assert hood.presses == []
+
+
+async def test_dim_switches_the_light_on_first() -> None:
+    hood = FakeHood()
+    hood.bottom, hood.brightness, hood.dim_up = False, 255, False
+    coordinator = _dimmer(hood)
+    state = await coordinator._dim(150)
+    assert state.light_bottom_on
+    assert abs(state.brightness_bottom - 150) <= 8
+    assert hood.presses[0] == 0x0A
+
+
+def test_next_dim_direction() -> None:
+    assert coord_mod._next_dim_direction(100, 150) is False
+    assert coord_mod._next_dim_direction(150, 100) is True
+    assert coord_mod._next_dim_direction(255, 255) is False
+    assert coord_mod._next_dim_direction(100, 100) is None
+    assert coord_mod._next_dim_direction(100, 0) is None

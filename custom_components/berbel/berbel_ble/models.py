@@ -52,6 +52,8 @@ class BerbelState:
     temp_top: int | None = None  # 0 cold .. 250 warm
     temp_bottom: int | None = None
     filter_saturation: int | None = None  # %
+    brightness_top: int | None = None  # 0 off, 1-255
+    brightness_bottom: int | None = None
     raw_status: str = ""
     raw_state: str = ""
     raw_settings: str = ""
@@ -80,6 +82,8 @@ class BerbelState:
             result.postrun_active = state[STATE_AFTERRUN] == 1
             result.light_bottom_on = state[STATE_COOK_BRIGHTNESS] > 0
             result.light_top_on = state[STATE_EFFECT_BRIGHTNESS] > 0
+            result.brightness_bottom = state[STATE_COOK_BRIGHTNESS]
+            result.brightness_top = state[STATE_EFFECT_BRIGHTNESS]
             result.moving_up = state[STATE_LIFT] in LIFT_UP
             result.moving_down = state[STATE_LIFT] in LIFT_DOWN
             result.position = min(100, round(state[STATE_POSITION] * 100 / LIFT_BOTTOM))
