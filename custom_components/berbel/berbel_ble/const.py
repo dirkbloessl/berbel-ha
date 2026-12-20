@@ -32,7 +32,7 @@ FAN_LEVEL_BUTTONS = {1: BTN_FAN_1, 2: BTN_FAN_2, 3: BTN_FAN_3, 4: BTN_FAN_POWER}
 
 BUTTON_HOLD = 0.5  # seconds between press and release
 
-# Holding the cooktop light key dims the down lights like a one-key dimmer: the
+# Holding a light key dims that light like a one-key dimmer: the
 # direction changes with every long press, and the new brightness is reported
 # after the release. Measured on a Skyline Edge Base: holds of up to 1.0 s
 # toggle the light, dimming starts after about 1.1 s at about 29 to 31 steps per second.

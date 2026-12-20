@@ -85,9 +85,10 @@ Behaviour to know:
 - The same works over Bluetooth with `0x0A` while the down lights are on (**hood**): a hold of up to
   1.0 s toggles the light, longer holds dim it. Dimming starts after about 1.1 s and runs at about
   29 to 31 steps (of 255) per second, for example 2.0 s gave 27 steps, 2.5 s gave 43 and 5.1 s gave
-  114. The new brightness
-  appears in byte 4 only after the release. Holding `0x0A` for 3 s while the light was off switched
-  it on (**hood**).
+  114. The new brightness appears in byte 4 only after the release. Holding `0x0A` for 3 s while the
+  light was off switched it on (**hood**).
+- The effect (ambient) light key `0x06` dims the same way, with the same timing and alternating
+  direction; its brightness is byte 5 (**hood**).
 - The remote's "A" key and two other keys changed nothing the hood reports (**hood**).
 
 ## Status frame (`f006f005`)
