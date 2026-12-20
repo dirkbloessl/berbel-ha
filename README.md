@@ -1,6 +1,6 @@
-<img src="custom_components/berbel/brand/logo@2x.png" alt="berbel" height="96">
+<img src="custom_components/berbel/brand/logo@2x.png" alt="berbel BLE" height="96">
 
-# berbel for Home Assistant
+# berbel hood (BLE) for Home Assistant
 
 [![Validate](https://github.com/tak289/berbel-ha/actions/workflows/validate.yml/badge.svg)](https://github.com/tak289/berbel-ha/actions/workflows/validate.yml)
 [![Tests](https://github.com/tak289/berbel-ha/actions/workflows/tests.yml/badge.svg)](https://github.com/tak289/berbel-ha/actions/workflows/tests.yml)
@@ -66,7 +66,7 @@ Plus a diagnostics download, and English and German translations.
 1. In Home Assistant open **Settings → Marketplace**.
 2. Open the menu (⋮) → **Custom repositories**, add `https://github.com/tak289/berbel-ha`,
    type **Integration**.
-3. Search for **berbel**, install it and restart Home Assistant.
+3. Search for **berbel hood (BLE)**, install it and restart Home Assistant.
 
 Updates are offered for every tagged release.
 
@@ -82,13 +82,13 @@ Updates are offered for every tagged release.
 The hood is discovered automatically. Go to **Settings → Devices & services**, where it appears
 under *Discovered*. Click **Add**, close the berbel app on your phone, and confirm.
 
-If it isn't discovered, click **Add integration**, search for **berbel** and pick your
+If it isn't discovered, click **Add integration**, search for **berbel hood (BLE)** and pick your
 hood from the list. **Reconfigure** on the integration entry lets you point it at another hood, for
 example after a replacement.
 
 ## Configuration
 
-Open **Settings → Devices & services → berbel → Configure**:
+Open **Settings → Devices & services → berbel hood (BLE) → Configure**:
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -246,9 +246,9 @@ after you remove the original from the Marketplace and install this one.
 
 ## Removal
 
-1. Go to **Settings → Devices & services → berbel**, open the menu (⋮) of the entry and
+1. Go to **Settings → Devices & services → berbel hood (BLE)**, open the menu (⋮) of the entry and
    choose **Delete**. This removes the hood, its entities and its scenes.
-2. To remove the code as well, open **Settings → Marketplace**, find **berbel** and
+2. To remove the code as well, open **Settings → Marketplace**, find **berbel hood (BLE)** and
    choose **Remove**, then restart Home Assistant.
 
 ## Contributing
