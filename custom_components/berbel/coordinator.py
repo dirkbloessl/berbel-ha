@@ -9,8 +9,14 @@ import time
 
 from bleak.backends.device import BLEDevice
 from homeassistant.components import bluetooth
+from homeassistant.components.bluetooth import (
+    BluetoothCallbackMatcher,
+    BluetoothChange,
+    BluetoothScanningMode,
+    BluetoothServiceInfoBleak,
+)
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -65,6 +71,41 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
         self.device_type: str | None = None
         self.client = BerbelClient(entry.title or DOMAIN)
         self._failures = 0
+        self.hood_present = True
+
+    @callback
+    def async_start(self) -> None:
+        """Track whether the hood is advertising; called once after setup."""
+        entry = self.config_entry
+        entry.async_on_unload(
+            bluetooth.async_track_unavailable(
+                self.hass, self._async_unavailable, self.address, connectable=True
+            )
+        )
+        entry.async_on_unload(
+            bluetooth.async_register_callback(
+                self.hass,
+                self._async_advertisement,
+                BluetoothCallbackMatcher(address=self.address, connectable=True),
+                BluetoothScanningMode.PASSIVE,
+            )
+        )
+
+    @callback
+    def _async_unavailable(self, _info: BluetoothServiceInfoBleak) -> None:
+        if self.hood_present:
+            _LOGGER.debug("Hood stopped advertising")
+            self.hood_present = False
+            self.async_update_listeners()
+
+    @callback
+    def _async_advertisement(
+        self, _info: BluetoothServiceInfoBleak, _change: BluetoothChange
+    ) -> None:
+        if not self.hood_present:
+            _LOGGER.debug("Hood is advertising again")
+            self.hood_present = True
+            self.hass.async_create_task(self.async_request_refresh())
 
     @property
     def auto_lower(self) -> bool:
@@ -111,6 +152,7 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
                 translation_placeholders={"error": str(err)},
             ) from err
         self._failures = 0
+        self.hood_present = True
         return state
 
     async def _press_and_read(self, code: int) -> BerbelState:

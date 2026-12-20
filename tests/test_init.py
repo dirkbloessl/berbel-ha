@@ -102,3 +102,22 @@ async def test_unload(hass: HomeAssistant, mock_hood: AsyncMock) -> None:
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert entry.state is ConfigEntryState.NOT_LOADED
     mock_hood.disconnect.assert_awaited()
+
+
+async def test_availability_follows_advertisements(
+    hass: HomeAssistant, mock_hood: AsyncMock
+) -> None:
+    entry = await setup_hood(hass)
+    coordinator = entry.runtime_data
+    assert hass.states.get("fan.berbel_hood_fan").state != "unavailable"
+
+    coordinator._async_unavailable(None)
+    await hass.async_block_till_done()
+    assert hass.states.get("fan.berbel_hood_fan").state == "unavailable"
+    coordinator._async_unavailable(None)  # no duplicate updates
+
+    mock_hood.read_state.reset_mock()
+    coordinator._async_advertisement(None, None)
+    await hass.async_block_till_done()
+    assert hass.states.get("fan.berbel_hood_fan").state != "unavailable"
+    mock_hood.read_state.assert_awaited()
