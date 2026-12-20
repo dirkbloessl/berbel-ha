@@ -48,20 +48,37 @@ def icon(size: int, t: dict) -> Image.Image:
     d.rounded_rectangle([150 * u, 30 * u, 362 * u, 50 * u], radius=10 * u, fill=t["rod"])
     for x in (188, 324):
         d.rectangle([(x - 4) * u, 50 * u, (x + 4) * u, 214 * u], fill=t["rod"])
-    # The slab: wide, flat and rectangular, slightly rounded corners.
-    d.rounded_rectangle([24 * u, 206 * u, 488 * u, 296 * u], radius=14 * u, fill=t["body"])
-    d.rounded_rectangle([24 * u, 206 * u, 488 * u, 220 * u], radius=7 * u, fill=t["edge"])
-    d.rectangle([24 * u, 213 * u, 488 * u, 220 * u], fill=t["body"])
+
+    # Ambient light: a warm glow running all around the body.
+    body = [40 * u, 210 * u, 472 * u, 294 * u]
+    ring = Image.new("L", (s, s), 0)
+    ImageDraw.Draw(ring).rounded_rectangle(
+        [body[0] - 6 * u, body[1] - 6 * u, body[2] + 6 * u, body[3] + 6 * u],
+        radius=20 * u,
+        outline=230,
+        width=int(10 * u),
+    )
+    ring = ring.filter(ImageFilter.GaussianBlur(11 * u))
+    ring_layer = Image.new("RGBA", (s, s), (*LED, 0))
+    ring_layer.putalpha(ring)
+    img = Image.alpha_composite(img, ring_layer)
+    d = ImageDraw.Draw(img)
+
+    # The body: wide, flat and rectangular, slightly rounded corners, with a lit edge all around.
+    d.rounded_rectangle(body, radius=14 * u, fill=(255, 226, 168))
+    d.rounded_rectangle(
+        [body[0] + 5 * u, body[1] + 5 * u, body[2] - 5 * u, body[3] - 5 * u],
+        radius=10 * u,
+        fill=t["body"],
+    )
 
     # Light strip across the middle of the front, with a glow.
-    strip = [70 * u, 246 * u, 442 * u, 262 * u]
+    strip = [80 * u, 244 * u, 432 * u, 260 * u]
     halo = Image.new("L", (s, s), 0)
     ImageDraw.Draw(halo).rounded_rectangle(strip, radius=8 * u, fill=200)
     halo = halo.filter(ImageFilter.GaussianBlur(9 * u))
     mask = Image.new("L", (s, s), 0)
-    ImageDraw.Draw(mask).rounded_rectangle(
-        [24 * u, 206 * u, 488 * u, 296 * u], radius=14 * u, fill=255
-    )
+    ImageDraw.Draw(mask).rounded_rectangle(body, radius=14 * u, fill=255)
     halo = Image.composite(halo, Image.new("L", (s, s), 0), mask)
     led_layer = Image.new("RGBA", (s, s), (*LED, 0))
     led_layer.putalpha(halo)
