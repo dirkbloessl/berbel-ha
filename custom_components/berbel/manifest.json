@@ -3,10 +3,12 @@
   "name": "berbel hood (BLE)",
   "bluetooth": [
     {
-      "local_name": "SKE*"
+      "manufacturer_id": 36876,
+      "connectable": true
     },
     {
-      "local_name": "BERBEL*"
+      "local_name": "SKE*",
+      "connectable": true
     }
   ],
   "codeowners": [

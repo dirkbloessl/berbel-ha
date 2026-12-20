@@ -104,7 +104,7 @@ def make_coordinator(hood: FakeHood, auto_lower: bool = True) -> coord_mod.Berbe
     coordinator.auto_lower = auto_lower
     coordinator.client = hood  # type: ignore[assignment]
     coordinator.data = None  # type: ignore[assignment]
-    coordinator._ble_device = lambda: object()  # type: ignore[method-assign]
+    coordinator._ble_device = object  # type: ignore[method-assign]
     coordinator.async_set_updated_data = lambda s: setattr(coordinator, "data", s)  # type: ignore[method-assign]
     return coordinator
 

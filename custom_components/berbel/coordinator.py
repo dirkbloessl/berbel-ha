@@ -78,7 +78,7 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
                 if self.device_type is None:
                     try:
                         self.device_type = await self.client.read_device_type(ble)
-                        _LOGGER.info("berbel hood %s is a %s", self.address, self.device_type)
+                        _LOGGER.debug("Hood model: %s", self.device_type)
                     except Exception as err:
                         _LOGGER.debug("Could not read device type: %s", err)
                         self.device_type = ""
