@@ -73,7 +73,7 @@ def icon(size: int, t: dict) -> Image.Image:
 def logo(height: int, t: dict) -> Image.Image:
     mark = icon(height, t)
     font = ImageFont.truetype(FONT, int(height * 0.42))
-    text = "berbel BLE"
+    text = "berbel"
     box = font.getbbox(text)
     gap = int(height * 0.16)
     width = height + gap + box[2] + int(height * 0.06)

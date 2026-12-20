@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - New icon and logo showing a flat ceiling hood with a light strip, with dark-mode variants.
+- The integration is now called just "berbel" in Home Assistant and HACS.
 
 ## [1.1.0] - 2026-12-21
 
