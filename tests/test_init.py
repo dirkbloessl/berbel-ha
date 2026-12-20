@@ -208,3 +208,17 @@ async def test_unload_removes_repair_issue(hass: HomeAssistant, mock_hood: Async
     await hass.async_block_till_done()
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert not ir.async_get(hass).issues
+
+
+async def test_setup_removes_entities_of_1_0(
+    hass: HomeAssistant, mock_hood: AsyncMock, entity_registry: er.EntityRegistry
+) -> None:
+    legacy = [
+        entity_registry.async_get_or_create(platform, DOMAIN, f"{HOOD_ADDRESS}_{key}").entity_id
+        for platform, key in (("button", "raise"), ("button", "lower"), ("sensor", "lift_position"))
+    ]
+    kept = entity_registry.async_get_or_create("sensor", DOMAIN, f"{HOOD_ADDRESS}_other").entity_id
+    await setup_hood(hass)
+    assert all(entity_registry.async_get(entity_id) is None for entity_id in legacy)
+    assert entity_registry.async_get(kept) is not None
+    assert not hass.states.async_entity_ids("button")

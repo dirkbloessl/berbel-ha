@@ -8,14 +8,6 @@
         }
       }
     },
-    "button": {
-      "lower": {
-        "default": "mdi:arrow-down-bold"
-      },
-      "raise": {
-        "default": "mdi:arrow-up-bold"
-      }
-    },
     "fan": {
       "fan": {
         "default": "mdi:fan",
@@ -35,9 +27,6 @@
       }
     },
     "sensor": {
-      "lift_position": {
-        "default": "mdi:arrow-up-down"
-      },
       "filter_saturation": {
         "default": "mdi:air-filter"
       }

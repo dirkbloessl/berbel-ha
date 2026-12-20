@@ -18,6 +18,12 @@ All notable changes to this project are documented here. The format follows
 - Option "Keep connected for live updates" to hold the connection all the time (off by default,
   because the berbel app cannot connect meanwhile).
 
+### Removed
+
+- The *Raise hood* and *Lower hood* buttons and the *Lift position* sensor. They were disabled by
+  default since the lift cover replaced them, which carries the position and both directions; the
+  `berbel.press_button` action still sends any key. Existing entries are removed on update.
+
 ## [1.0.0] - 2026-12-20
 
 First release of this fork. It replaces the original control method, so the fan works.

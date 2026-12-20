@@ -38,8 +38,7 @@ were verified on a Skyline Edge Base.
 | **Scenes** | Your own combinations of lift, fan and lights, one `scene` entity each, see [Scenes](#scenes) |
 | **After-run** (binary sensor) | On while the hood is in after-run |
 | **Filter saturation** | How full the odour filter is, in %, as the hood reports it (0 % = clean) |
-| *Lift position, Lift moving* | Diagnostic sensors, disabled by default |
-| *Raise hood, Lower hood* | Buttons for the lift keys, disabled by default (the cover replaces them) |
+| *Lift moving* | Diagnostic sensor, disabled by default |
 
 Plus a diagnostics download, and English and German translations.
 
