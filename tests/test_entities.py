@@ -131,4 +131,6 @@ async def test_brightness_action_reaches_the_coordinator(
     coordinator = entry.runtime_data
     with patch.object(coordinator, "_dim", AsyncMock(return_value=BerbelState())) as dim:
         await coordinator.async_set_light_brightness(True, 300)
-    dim.assert_awaited_once_with(True, 255)
+        dim.assert_awaited_once_with(True, 255)
+        await coordinator.async_set_light_brightness(False, 1)
+        dim.assert_awaited_with(False, 130)  # the hood dims no lower
