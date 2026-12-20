@@ -1,0 +1,132 @@
+# berbel BLE protocol
+
+How this integration talks to a berbel hood over Bluetooth Low Energy. It covers only what the
+integration uses or has observed. Background and the original reverse engineering:
+[tfohlmeister/berbel-remote](https://github.com/tfohlmeister/berbel-remote/blob/main/REVERSE_ENGINEERING.md).
+
+## Safety rules
+
+- **Never write `f006f006`** (state). It holds the hood's whole state, and writing it has been
+  reported to crash hoods. The integration only reads it.
+- **Change `f006f007` (settings) only as read, change one byte, write the whole array back.**
+  Never write a frame built from scratch, and never change its length.
+- Control the hood with **key presses** on `f006f004`, the same way the berbel app and the remote do.
+- Example frames in this document and in the tests are synthetic. Do not add frames, addresses or
+  model strings captured from a specific hood.
+
+## How facts were verified
+
+Every code and offset below carries one of these marks. Add the mark when you add a fact, and
+upgrade it when you confirm it on a hood.
+
+| Mark | Meaning |
+|---|---|
+| **hood** | Tested on a Skyline Edge Base: sent or observed, read back, and the effect seen on the hood |
+| **notes** | From the berbel-remote notes (decompiled app or remote), not yet tested here |
+| **open** | Seen, meaning not known |
+
+## Discovery
+
+| What | Value | Mark |
+|---|---|---|
+| Manufacturer ID in the advertisement | `0x900C` (36876) | hood |
+| Local name | starts with `SKE` on Skyline Edge hoods | hood |
+| Pairing | not needed for any of the operations below | hood |
+| Connections | the hood accepts one connection at a time; while the app is connected, nobody else can connect | hood |
+
+A hood can stop advertising for a long time. Pressing its Bluetooth button brings it back. This
+was observed once; the cause is not known (**open**).
+
+## Characteristics
+
+All UUIDs end in `-5745-4053-8043-62657262656c`.
+
+| UUID prefix | Name | Access | Use |
+|---|---|---|---|
+| `f006f001` | Device type | read | ASCII model string, `<model>_<size>_BASE\|PLAY_<variant>`, NUL-padded |
+| `f006f004` | Key | write with response | remote key presses |
+| `f006f005` | Status | read, notify | bitmask frame, fallback when `f006f006` cannot be read |
+| `f006f006` | State | read, notify, **never write** | whole hood state, preferred source |
+| `f006f007` | Settings | read, write (read-modify-write) | user settings such as colour temperatures |
+
+Notifications on `f006f005` and `f006f006` arrive at least after key presses (**hood**). Whether
+they also arrive for changes made on the hood's own panel is **open**.
+
+## Key presses (`f006f004`)
+
+A press is two writes: `00 <code>`, then after a hold time `00 00` (release). The integration holds
+for 0.5 s and always sends the release, even when the press fails. A press is never retried,
+because the hood may already have acted on it.
+
+| Code | Key | Effect | Mark |
+|---|---|---|---|
+| `0x01` | Power | | notes |
+| `0x02` | Fan level 1 | | hood |
+| `0x03` | Fan level 2 | | hood |
+| `0x04` | Fan level 3 | | hood |
+| `0x05` | Fan power level | | hood |
+| `0x06` | Effect light | toggles the effect (ambient) light | hood |
+| `0x09` | Raise | the lift runs to the top by itself | hood |
+| `0x0A` | Cooktop light | toggles the down lights | hood |
+| `0x0B` | Favourite | | notes |
+| `0x0C` | Fan 0 / after-run | first press starts the after-run, a second press stops the fan | hood |
+| `0x0D` | Lower | the lift runs to the bottom by itself (about 20 s) | hood |
+
+Behaviour to know:
+
+- **Fan keys are ignored while the hood is raised** (**hood**). Lower it first and wait until the
+  lift has stopped.
+- **Light keys toggle** (**hood**). Read the state first and press only when it must change.
+- Holding `0x0A` for about 3 s dims the down lights on the remote (**notes**, not tried here).
+
+## Status frame (`f006f005`)
+
+13 bytes on a Skyline Edge (**hood**). A frame of only `0x11` bytes arrives right after connecting
+and carries no state; ignore it. Bits as `(byte, mask)`:
+
+| Field | Byte | Mask | Mark |
+|---|---|---|---|
+| Fan level 1 | 0 | `0x10` | hood |
+| Fan level 2 | 1 | `0x01` | hood |
+| Fan level 3 | 1 | `0x10` | hood |
+| Fan power level | 2 | `0x01` | hood |
+| Effect light on | 2 | `0x10` | hood |
+| Lift moving up | 4 | `0x01` | hood |
+| Cooktop light on | 4 | `0x10` | hood |
+| After-run active | 5 | `0x90` (both bits) | hood |
+| Lift moving down | 6 | `0x01` | hood |
+
+## State frame (`f006f006`, read only)
+
+| Byte | Meaning | Values | Mark |
+|---|---|---|---|
+| 0 | Lift motion | `1` stopped, `3` up, `4` down, `5` slow up, `6` slow down | hood |
+| 1 | Lift position | `0x00` top to `0x56` bottom | hood |
+| 4 | Cooktop light brightness | `0` off, `>0` on | hood |
+| 5 | Effect light brightness | `0` off, `>0` on (`0xFF` seen) | hood |
+| 16 | Fan level | `0` off, `1`-`3`, `4` power level | hood |
+| 17 | After-run | `1` while active | hood |
+| 22 | Filter saturation | percent, `0` = clean | notes (reads `0` on a clean filter) |
+
+All other bytes are **open**. A synthetic example, hood lowered, fan level 2, cooktop light on:
+
+```text
+byte:  00 01 02 03 04 05 ... 16 17 ... 22
+value: 01 56 00 00 ff 00 ... 02 00 ... 00
+```
+
+## Settings frame (`f006f007`)
+
+Read, change one byte, write the whole frame back (**hood**). Keep the length exactly as read.
+
+| Byte | Meaning | Values | Mark |
+|---|---|---|---|
+| 6 | Cooktop light colour temperature | `0` cold (6500 K) to `250` warm (2700 K) | hood |
+| 7 | Effect light colour temperature | same scale | hood |
+| 8 | Ambient light colour temperature | same scale | notes |
+
+## Adding a fact
+
+1. Capture frames with [`tools/berbel_capture.py`](../tools/berbel_capture.py), which only reads.
+2. Change one thing at a time and note which bytes change.
+3. Add the fact here with its mark, and a synthetic test frame in `tests/`.

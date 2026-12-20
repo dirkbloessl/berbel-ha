@@ -10,6 +10,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Protocol documentation for contributors in `docs/PROTOCOL.md` (#9).
+
 ## [1.0.0] - 2026-12-20
 
 First release of this fork. It replaces the original control method, so the fan works.
