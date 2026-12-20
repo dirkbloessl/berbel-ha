@@ -18,13 +18,27 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import format_mac
+from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+)
 import probatio as vol
 
 from .berbel_ble import BerbelClient
+from .berbel_ble.const import KELVIN_COLD, KELVIN_WARM
 from .const import (
     BERBEL_MANUFACTURER_ID,
     CONF_AUTO_LOWER,
+    CONF_COOK_LIGHT_KELVIN,
+    CONF_EFFECT_LIGHT_KELVIN,
+    CONF_FAN_START_LEVEL,
     DEFAULT_AUTO_LOWER,
+    DEFAULT_FAN_START_LEVEL,
+    DEFAULT_LIGHT_KELVIN,
     DOMAIN,
     SUPPORTED_NAME_PREFIXES,
 )
@@ -181,13 +195,47 @@ class BerbelConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class BerbelOptionsFlow(OptionsFlow):
-    """Options: lower the hood automatically before starting the fan."""
+    """Defaults for switching on, and automatic lowering before the fan starts."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
-        current = self.config_entry.options.get(CONF_AUTO_LOWER, DEFAULT_AUTO_LOWER)
-        return self.async_show_form(
-            step_id="init",
-            data_schema=vol.Schema({vol.Required(CONF_AUTO_LOWER, default=current): bool}),
+            data = {**user_input}
+            data[CONF_FAN_START_LEVEL] = int(data[CONF_FAN_START_LEVEL])
+            return self.async_create_entry(data=data)
+        options = self.config_entry.options
+        kelvin = NumberSelector(
+            NumberSelectorConfig(
+                min=KELVIN_WARM,
+                max=KELVIN_COLD,
+                step=100,
+                unit_of_measurement="K",
+                mode=NumberSelectorMode.SLIDER,
+            )
         )
+        level = SelectSelector(
+            SelectSelectorConfig(
+                options=[str(level) for level in range(1, 5)],
+                translation_key=CONF_FAN_START_LEVEL,
+                mode=SelectSelectorMode.DROPDOWN,
+            )
+        )
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_FAN_START_LEVEL,
+                    default=str(options.get(CONF_FAN_START_LEVEL, DEFAULT_FAN_START_LEVEL)),
+                ): level,
+                vol.Required(
+                    CONF_COOK_LIGHT_KELVIN,
+                    default=options.get(CONF_COOK_LIGHT_KELVIN, DEFAULT_LIGHT_KELVIN),
+                ): kelvin,
+                vol.Required(
+                    CONF_EFFECT_LIGHT_KELVIN,
+                    default=options.get(CONF_EFFECT_LIGHT_KELVIN, DEFAULT_LIGHT_KELVIN),
+                ): kelvin,
+                vol.Required(
+                    CONF_AUTO_LOWER, default=options.get(CONF_AUTO_LOWER, DEFAULT_AUTO_LOWER)
+                ): bool,
+            }
+        )
+        return self.async_show_form(step_id="init", data_schema=schema)

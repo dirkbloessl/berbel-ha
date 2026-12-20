@@ -36,6 +36,9 @@
       "init": {
         "title": "berbel options",
         "data": {
+          "fan_start_level": "Fan level when switched on",
+          "down_light_kelvin": "Down light colour temperature when switched on",
+          "ambient_light_kelvin": "Ambient light colour temperature when switched on",
           "auto_lower": "Lower the hood automatically when starting the fan"
         }
       }
@@ -120,6 +123,16 @@
     },
     "after_run_fan_off": {
       "message": "The fan is off, so there is no after-run to start."
+    }
+  },
+  "selector": {
+    "fan_start_level": {
+      "options": {
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "Power"
+      }
     }
   }
 }

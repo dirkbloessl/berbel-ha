@@ -171,10 +171,21 @@ async def test_options_flow(hass: HomeAssistant) -> None:
         result = await hass.config_entries.options.async_init(config_entry.entry_id)
         assert result["type"] is FlowResultType.FORM
         result = await hass.config_entries.options.async_configure(
-            result["flow_id"], {CONF_AUTO_LOWER: False}
+            result["flow_id"],
+            {
+                CONF_AUTO_LOWER: False,
+                "fan_start_level": "3",
+                "down_light_kelvin": 4000,
+                "ambient_light_kelvin": 2700,
+            },
         )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert config_entry.options == {CONF_AUTO_LOWER: False}
+    assert config_entry.options == {
+        CONF_AUTO_LOWER: False,
+        "fan_start_level": 3,
+        "down_light_kelvin": 4000,
+        "ambient_light_kelvin": 2700,
+    }
 
 
 async def test_connection_test_releases_connection() -> None:

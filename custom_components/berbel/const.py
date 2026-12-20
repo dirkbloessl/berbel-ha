@@ -12,6 +12,11 @@ SUPPORTED_NAME_PREFIXES: Final = ("SKE", "BERBEL")
 
 CONF_AUTO_LOWER: Final = "auto_lower"
 DEFAULT_AUTO_LOWER: Final = True
+CONF_FAN_START_LEVEL: Final = "fan_start_level"
+DEFAULT_FAN_START_LEVEL: Final = 2
+CONF_COOK_LIGHT_KELVIN: Final = "down_light_kelvin"
+CONF_EFFECT_LIGHT_KELVIN: Final = "ambient_light_kelvin"
+DEFAULT_LIGHT_KELVIN: Final = 3000
 
 # Starting the fan while the hood is raised is ignored by the hood, so the
 # integration lowers it first and retries the level until the status shows it.

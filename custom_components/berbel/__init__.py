@@ -9,7 +9,7 @@ from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 import probatio as vol
 
-from .const import ATTR_CODE, CONF_AUTO_LOWER, DEFAULT_AUTO_LOWER, DOMAIN, SERVICE_PRESS_BUTTON
+from .const import ATTR_CODE, DOMAIN, SERVICE_PRESS_BUTTON
 from .coordinator import BerbelConfigEntry, BerbelCoordinator
 
 PLATFORMS = [
@@ -63,7 +63,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: BerbelConfigEntry) -> bo
         hass,
         entry,
         entry.data[CONF_ADDRESS].upper(),
-        entry.options.get(CONF_AUTO_LOWER, DEFAULT_AUTO_LOWER),
     )
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator

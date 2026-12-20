@@ -64,10 +64,11 @@ class BerbelLight(BerbelEntity, LightEntity):
         return None if raw is None else raw_to_kelvin(raw)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        if ATTR_COLOR_TEMP_KELVIN in kwargs:
-            await self.coordinator.async_set_light_temp(
-                self._top, kelvin_to_raw(kwargs[ATTR_COLOR_TEMP_KELVIN])
-            )
+        kelvin = kwargs.get(ATTR_COLOR_TEMP_KELVIN)
+        if kelvin is None and not self.is_on:
+            kelvin = self.coordinator.light_kelvin(self._top)
+        if kelvin is not None:
+            await self.coordinator.async_set_light_temp(self._top, kelvin_to_raw(kelvin))
         if not self.is_on:
             await self.coordinator.async_set_light(self._top, True)
 
