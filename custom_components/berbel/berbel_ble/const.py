@@ -42,7 +42,9 @@ ST_MOVING_DOWN = (6, 0x01)
 
 # f006f006 state frame (read only), verified on a Skyline Edge Base
 STATE_LIFT = 0  # 1 stopped, 3 up, 4 down, 5 slow up, 6 slow down
-LIFT_MOVING = (3, 4, 5, 6)
+LIFT_UP = (3, 5)
+LIFT_DOWN = (4, 6)
+LIFT_MOVING = LIFT_UP + LIFT_DOWN
 STATE_POSITION = 1  # 0x00 top .. 0x56 bottom
 LIFT_BOTTOM = 0x56
 STATE_COOK_BRIGHTNESS = 4  # down lights

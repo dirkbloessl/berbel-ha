@@ -15,6 +15,7 @@ from .coordinator import BerbelConfigEntry, BerbelCoordinator
 PLATFORMS = [
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
+    Platform.COVER,
     Platform.FAN,
     Platform.LIGHT,
     Platform.SENSOR,

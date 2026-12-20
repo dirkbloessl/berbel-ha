@@ -6,7 +6,8 @@ import dataclasses
 
 from .const import (
     LIFT_BOTTOM,
-    LIFT_MOVING,
+    LIFT_DOWN,
+    LIFT_UP,
     SETTINGS_COOK_TEMP,
     SETTINGS_EFFECT_TEMP,
     ST_COOK_LIGHT,
@@ -44,13 +45,18 @@ class BerbelState:
     light_top_on: bool = False  # effect light
     light_bottom_on: bool = False  # cooktop / down lights
     postrun_active: bool = False
-    moving: bool = False
+    moving_up: bool = False
+    moving_down: bool = False
     position: int | None = None  # 0 = top, 100 = bottom (lowered)
     temp_top: int | None = None  # 0 cold .. 250 warm
     temp_bottom: int | None = None
     raw_status: str = ""
     raw_state: str = ""
     raw_settings: str = ""
+
+    @property
+    def moving(self) -> bool:
+        return self.moving_up or self.moving_down
 
     @property
     def lowered(self) -> bool | None:
@@ -72,7 +78,8 @@ class BerbelState:
             result.postrun_active = state[STATE_AFTERRUN] == 1
             result.light_bottom_on = state[STATE_COOK_BRIGHTNESS] > 0
             result.light_top_on = state[STATE_EFFECT_BRIGHTNESS] > 0
-            result.moving = state[STATE_LIFT] in LIFT_MOVING
+            result.moving_up = state[STATE_LIFT] in LIFT_UP
+            result.moving_down = state[STATE_LIFT] in LIFT_DOWN
             result.position = min(100, round(state[STATE_POSITION] * 100 / LIFT_BOTTOM))
         else:
             if _bit(status, ST_FAN_POWER):
@@ -86,7 +93,8 @@ class BerbelState:
             result.light_top_on = _bit(status, ST_EFFECT_LIGHT)
             result.light_bottom_on = _bit(status, ST_COOK_LIGHT)
             result.postrun_active = _bit(status, ST_POSTRUN, all_bits=True)
-            result.moving = _bit(status, ST_MOVING_UP) or _bit(status, ST_MOVING_DOWN)
+            result.moving_down = _bit(status, ST_MOVING_DOWN)
+            result.moving_up = _bit(status, ST_MOVING_UP) and not result.moving_down
 
         if len(settings) > SETTINGS_EFFECT_TEMP:
             result.temp_bottom = settings[SETTINGS_COOK_TEMP]
