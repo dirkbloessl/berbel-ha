@@ -10,6 +10,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-20
+
 ### Added
 
 - Protocol documentation for contributors in `docs/PROTOCOL.md` (#9).
@@ -24,7 +26,8 @@ All notable changes to this project are documented here. The format follows
 
 - The *Raise hood* and *Lower hood* buttons and the *Lift position* sensor. They were disabled by
   default since the lift cover replaced them, which carries the position and both directions; the
-  `berbel.press_button` action still sends any key. Existing entries are removed on update.
+  `berbel.press_button` action still sends any key. Existing entries are removed on update. As
+  they were disabled by default, this is a minor release.
 
 ## [1.0.0] - 2026-12-20
 
@@ -73,5 +76,6 @@ First release of this fork. It replaces the original control method, so the fan 
 
 Original integration by [dirkbloessl](https://github.com/dirkbloessl/berbel-ha).
 
-[Unreleased]: https://github.com/tak289/berbel-ha/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/tak289/berbel-ha/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/tak289/berbel-ha/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/tak289/berbel-ha/releases/tag/v1.0.0
