@@ -88,6 +88,6 @@ DEFAULT_SCENES: Final[dict[str, dict[str, Any]]] = {
     "Max cooking": _scene("down", "4", "on", COLD, "on", COLD),
     "Chill cooking": _scene("down", "1", "on", COLD, "on", COLD),
     "Ambient": _scene(down="off", ambient="on", ambient_k=WARM),
-    "Light": _scene(down="on", down_k=WARM, ambient="off"),
+    "Light": _scene(down="on", down_k=WARM, ambient="on", ambient_k=WARM),
     "All off": _scene("up", "off", "off", 3000, "off", 3000),
 }
