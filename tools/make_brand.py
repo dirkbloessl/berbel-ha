@@ -39,7 +39,7 @@ def icon(size: int, t: dict) -> Image.Image:
         half = (214 + 30 * f) * u
         cd.rectangle([256 * u - half, y0, 256 * u + half, y1], fill=int(150 * (1 - f) ** 1.3))
     cone = cone.filter(ImageFilter.GaussianBlur(10 * u))
-    glow_layer = Image.new("RGBA", (s, s), LED + (0,))
+    glow_layer = Image.new("RGBA", (s, s), (*LED, 0))
     glow_layer.putalpha(cone)
     img = Image.alpha_composite(img, glow_layer)
 
@@ -63,7 +63,7 @@ def icon(size: int, t: dict) -> Image.Image:
         [24 * u, 206 * u, 488 * u, 296 * u], radius=14 * u, fill=255
     )
     halo = Image.composite(halo, Image.new("L", (s, s), 0), mask)
-    led_layer = Image.new("RGBA", (s, s), LED + (0,))
+    led_layer = Image.new("RGBA", (s, s), (*LED, 0))
     led_layer.putalpha(halo)
     img = Image.alpha_composite(img, led_layer)
     ImageDraw.Draw(img).rounded_rectangle(strip, radius=8 * u, fill=(255, 232, 180))
