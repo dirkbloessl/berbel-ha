@@ -20,7 +20,7 @@ from .coordinator import BerbelConfigEntry
 from .entity import BerbelEntity
 from .scene_model import kelvin_to_raw, raw_to_kelvin
 
-BRIGHTNESS_HOLD = 5.0  # seconds to keep showing the chosen brightness after dimming
+BRIGHTNESS_HOLD = 10.0  # seconds to keep showing the chosen brightness after dimming
 
 
 async def async_setup_entry(

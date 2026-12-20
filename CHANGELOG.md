@@ -10,6 +10,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-21
+
+### Changed
+
+- The brightness slider keeps the chosen value for 10 seconds after dimming instead of 5, so it
+  does not jump while the hood settles.
+
 ## [1.1.1] - 2026-12-21
 
 ### Changed
@@ -87,7 +94,8 @@ First release of this fork. It replaces the original control method, so the fan 
 
 Original integration by [dirkbloessl](https://github.com/dirkbloessl/berbel-ha).
 
-[Unreleased]: https://github.com/tak289/berbel-ha/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/tak289/berbel-ha/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/tak289/berbel-ha/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/tak289/berbel-ha/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/tak289/berbel-ha/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/tak289/berbel-ha/releases/tag/v1.0.0
