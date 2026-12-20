@@ -4,12 +4,12 @@ pytest-cov
 ruff
 mypy
 # Requirements of HA's bluetooth and usb components (not installed by the test framework)
-bleak==3.0.2
+bleak==3.1.0
 bleak-retry-connector==4.7.1
 bluetooth-adapters==2.4.0
-bluetooth-auto-recovery==1.6.4
+bluetooth-auto-recovery==1.7.2
 bluetooth-data-tools==1.29.24
-dbus-fast==5.0.22
-habluetooth==7.1.2
+dbus-fast==5.2.0
+habluetooth==9.0.0
 aiousbwatcher==1.1.2
-serialx==1.11.0
+serialx==1.15.1
