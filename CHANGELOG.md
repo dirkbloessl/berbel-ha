@@ -10,8 +10,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-Planned as 1.0.0, the first release of this fork. It replaces the original control method,
-so the fan works.
+## [1.0.0] - 2026-12-20
+
+First release of this fork. It replaces the original control method, so the fan works.
 
 ### Added
 
@@ -24,7 +25,8 @@ so the fan works.
   fan; switching off runs fan, hood up, lights.
 - Options for the fan start level, the colour temperatures used when switching lights on, and
   automatic lowering.
-- After-run binary sensor, and diagnostic sensors for lift position and movement.
+- After-run binary sensor, filter saturation sensor, and diagnostic sensors for lift position
+  and movement.
 - Automatic discovery by berbel's Bluetooth manufacturer ID, reconfiguration flow,
   diagnostics download with redacted identifiers, availability from Bluetooth advertisements.
 - Repair notice when the hood stops advertising for 15 minutes, with the hint to press its
@@ -55,4 +57,5 @@ so the fan works.
 
 Original integration by [dirkbloessl](https://github.com/dirkbloessl/berbel-ha).
 
-[Unreleased]: https://github.com/tak289/berbel-ha/commits/main
+[Unreleased]: https://github.com/tak289/berbel-ha/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/tak289/berbel-ha/releases/tag/v1.0.0

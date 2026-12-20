@@ -55,6 +55,7 @@ STATE_COOK_BRIGHTNESS = 4  # down lights
 STATE_EFFECT_BRIGHTNESS = 5  # effect / ambient light
 STATE_FAN = 16  # 0 off, 1-3, 4 power
 STATE_AFTERRUN = 17  # 1 while after-run is active
+STATE_FILTER = 22  # filter saturation in % (berbel-remote docs; reads 0 on a clean filter)
 
 # f006f007 settings frame (25 bytes): read, change one byte, write back whole
 SETTINGS_COOK_TEMP = 6  # 0 cold .. 250 warm

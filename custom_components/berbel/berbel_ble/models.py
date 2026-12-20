@@ -23,6 +23,7 @@ from .const import (
     STATE_COOK_BRIGHTNESS,
     STATE_EFFECT_BRIGHTNESS,
     STATE_FAN,
+    STATE_FILTER,
     STATE_LIFT,
     STATE_POSITION,
 )
@@ -50,6 +51,7 @@ class BerbelState:
     position: int | None = None  # 0 = top, 100 = bottom (lowered)
     temp_top: int | None = None  # 0 cold .. 250 warm
     temp_bottom: int | None = None
+    filter_saturation: int | None = None  # %
     raw_status: str = ""
     raw_state: str = ""
     raw_settings: str = ""
@@ -81,6 +83,8 @@ class BerbelState:
             result.moving_up = state[STATE_LIFT] in LIFT_UP
             result.moving_down = state[STATE_LIFT] in LIFT_DOWN
             result.position = min(100, round(state[STATE_POSITION] * 100 / LIFT_BOTTOM))
+            if len(state) > STATE_FILTER:
+                result.filter_saturation = min(100, state[STATE_FILTER])
         else:
             if _bit(status, ST_FAN_POWER):
                 result.fan_level = 4

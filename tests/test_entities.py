@@ -91,3 +91,13 @@ async def test_cover(hass: HomeAssistant, mock_hood: AsyncMock) -> None:
         await call(hass, "cover", "close_cover", LIFT)
     up.assert_awaited_once()
     down.assert_awaited_once()
+
+
+async def test_filter_saturation(hass: HomeAssistant, mock_hood: AsyncMock) -> None:
+    entry = await setup_hood(hass)
+    frame = bytearray(31)
+    frame[22] = 37
+    entry.runtime_data.async_set_updated_data(BerbelState.from_frames(bytes(13), bytes(frame)))
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.berbel_hood_filter_saturation").state == "37"
+    assert BerbelState.from_frames(bytes(13), bytes(20)).filter_saturation is None

@@ -1,4 +1,4 @@
-"""Lift position sensor for berbel hoods."""
+"""Sensors for berbel hoods: filter saturation and lift position."""
 
 from __future__ import annotations
 
@@ -19,7 +19,24 @@ async def async_setup_entry(
     entry: BerbelConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_entities([BerbelLiftPosition(entry.runtime_data, "lift_position")])
+    coordinator = entry.runtime_data
+    async_add_entities(
+        [
+            BerbelFilterSaturation(coordinator, "filter_saturation"),
+            BerbelLiftPosition(coordinator, "lift_position"),
+        ]
+    )
+
+
+class BerbelFilterSaturation(BerbelEntity, SensorEntity):
+    """How full the odour filter is, as the hood reports it (0 % = clean)."""
+
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    @property
+    def native_value(self) -> int | None:
+        return self.coordinator.data.filter_saturation if self.coordinator.data else None
 
 
 class BerbelLiftPosition(BerbelEntity, SensorEntity):
