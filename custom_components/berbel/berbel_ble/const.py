@@ -57,7 +57,7 @@ STATE_FAN = 16  # 0 off, 1-3, 4 power
 STATE_AFTERRUN = 17  # 1 while after-run is active
 STATE_FILTER = 22  # filter saturation in % (berbel-remote docs; reads 0 on a clean filter)
 
-# f006f007 settings frame (25 bytes): read, change one byte, write back whole
+# f006f007 settings frame: read, change one byte, write back whole (keep the length)
 SETTINGS_COOK_TEMP = 6  # 0 cold .. 250 warm
 SETTINGS_EFFECT_TEMP = 7
 TEMP_MAX = 250

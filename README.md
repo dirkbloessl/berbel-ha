@@ -186,7 +186,8 @@ keys over Bluetooth and reads the hood's state. It never writes the hood's full-
 because there are reports of that crashing hoods. Colour temperatures are stored in the hood's
 settings, which the integration updates one value at a time.
 
-Protocol background:
+The protocol, with how each detail was verified, is described in [docs/PROTOCOL.md](docs/PROTOCOL.md).
+Background:
 [tfohlmeister/berbel-remote](https://github.com/tfohlmeister/berbel-remote/blob/main/REVERSE_ENGINEERING.md).
 
 ## Adding support for your hood
