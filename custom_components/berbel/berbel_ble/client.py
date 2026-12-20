@@ -16,6 +16,7 @@ from .const import (
     CHAR_SETTINGS,
     CHAR_STATE,
     CHAR_STATUS,
+    GATT_TIMEOUT,
 )
 from .models import BerbelState
 
@@ -34,26 +35,44 @@ class BerbelClient:
         self._name = name
         self._client: BleakClient | None = None
         self._idle: asyncio.TimerHandle | None = None
+        self._idle_task: asyncio.Task[None] | None = None
         self.lock = asyncio.Lock()
 
+    @property
+    def connected(self) -> bool:
+        return self._client is not None and self._client.is_connected
+
     async def _connected(self, ble_device: BLEDevice) -> BleakClient:
-        if self._idle:
-            self._idle.cancel()
-            self._idle = None
+        self._cancel_idle()
         if self._client is None or not self._client.is_connected:
             _LOGGER.debug("Connecting to %s", ble_device.address)
             self._client = await establish_connection(
                 BleakClientWithServiceCache, ble_device, self._name, max_attempts=3
             )
-        self._idle = asyncio.get_running_loop().call_later(
-            IDLE_DISCONNECT, lambda: asyncio.create_task(self.disconnect())
-        )
         return self._client
 
-    async def disconnect(self) -> None:
+    def _cancel_idle(self) -> None:
         if self._idle:
             self._idle.cancel()
             self._idle = None
+
+    def release_after(self, delay: float = IDLE_DISCONNECT) -> None:
+        """Disconnect after ``delay`` seconds without traffic."""
+        self._cancel_idle()
+        if self._client is not None:
+            self._idle = asyncio.get_running_loop().call_later(delay, self._start_idle_disconnect)
+
+    def _start_idle_disconnect(self) -> None:
+        self._idle = None
+        self._idle_task = asyncio.get_running_loop().create_task(self._idle_disconnect())
+
+    async def _idle_disconnect(self) -> None:
+        # An operation that is running now schedules its own release afterwards.
+        if not self.lock.locked():
+            await self.disconnect()
+
+    async def disconnect(self) -> None:
+        self._cancel_idle()
         client, self._client = self._client, None
         if client is not None:
             try:
@@ -61,24 +80,46 @@ class BerbelClient:
             except Exception as err:
                 _LOGGER.debug("Disconnect error: %s", err)
 
-    async def _run(self, ble_device: BLEDevice, func):
-        try:
-            return await func(await self._connected(ble_device))
-        except Exception:
-            await self.disconnect()
-            raise
+    async def _run(self, ble_device: BLEDevice, func, retry: bool = True):
+        """Run ``func`` on a connection; reconnect and retry once if allowed.
+
+        Only operations that are safe to repeat (reads, settings writes) retry.
+        """
+        attempts = 2 if retry else 1
+        for attempt in range(attempts):
+            try:
+                result = await func(await self._connected(ble_device))
+            except Exception as err:
+                await self.disconnect()
+                if attempt + 1 >= attempts:
+                    raise
+                _LOGGER.debug("Retrying after error: %r", err)
+            else:
+                self.release_after()
+                return result
+        raise AssertionError("unreachable")  # pragma: no cover
+
+    @staticmethod
+    async def _read(client: BleakClient, uuid: str) -> bytes:
+        async with asyncio.timeout(GATT_TIMEOUT):
+            return bytes(await client.read_gatt_char(uuid))
+
+    @staticmethod
+    async def _write(client: BleakClient, uuid: str, data: bytes) -> None:
+        async with asyncio.timeout(GATT_TIMEOUT):
+            await client.write_gatt_char(uuid, data, response=True)
 
     async def read_state(self, ble_device: BLEDevice) -> BerbelState:
         async def _read(client: BleakClient) -> BerbelState:
-            status = bytes(await client.read_gatt_char(CHAR_STATUS))
+            status = await self._read(client, CHAR_STATUS)
             state: bytes
             settings: bytes
             try:
-                state = bytes(await client.read_gatt_char(CHAR_STATE))
+                state = await self._read(client, CHAR_STATE)
             except Exception:
                 state = b""
             try:
-                settings = bytes(await client.read_gatt_char(CHAR_SETTINGS))
+                settings = await self._read(client, CHAR_SETTINGS)
             except Exception:
                 settings = b""
             result = BerbelState.from_frames(status, state, settings)
@@ -89,29 +130,33 @@ class BerbelClient:
 
     async def read_device_type(self, ble_device: BLEDevice) -> str:
         async def _read(client: BleakClient) -> str:
-            raw = await client.read_gatt_char(CHAR_DEVICE_TYPE)
-            return bytes(raw).split(b"\0")[0].decode(errors="replace").strip()
+            raw = await self._read(client, CHAR_DEVICE_TYPE)
+            return raw.split(b"\0")[0].decode(errors="replace").strip()
 
         return await self._run(ble_device, _read)
 
     async def press(self, ble_device: BLEDevice, code: int, hold: float = BUTTON_HOLD) -> None:
         async def _press(client: BleakClient) -> None:
             _LOGGER.debug("Pressing button 0x%02x", code)
-            await client.write_gatt_char(CHAR_BUTTON, bytes([0x00, code]), response=True)
-            await asyncio.sleep(hold)
-            await client.write_gatt_char(CHAR_BUTTON, b"\x00\x00", response=True)
+            await self._write(client, CHAR_BUTTON, bytes([0x00, code]))
+            try:
+                await asyncio.sleep(hold)
+            finally:
+                # Always release, so a failed or cancelled press never leaves a key held.
+                await self._write(client, CHAR_BUTTON, b"\x00\x00")
 
-        await self._run(ble_device, _press)
+        # A press is not repeated: the hood may have acted on the first one.
+        await self._run(ble_device, _press, retry=False)
 
     async def write_setting(self, ble_device: BLEDevice, index: int, value: int) -> None:
         """Read f006f007, change one byte, write the whole array back."""
 
         async def _write(client: BleakClient) -> None:
-            data = bytearray(await client.read_gatt_char(CHAR_SETTINGS))
+            data = bytearray(await self._read(client, CHAR_SETTINGS))
             if len(data) <= index:
                 raise ValueError(f"settings frame too short ({len(data)} bytes)")
             data[index] = value
             _LOGGER.debug("Writing settings %s", data.hex())
-            await client.write_gatt_char(CHAR_SETTINGS, bytes(data), response=True)
+            await self._write(client, CHAR_SETTINGS, bytes(data))
 
         await self._run(ble_device, _write)

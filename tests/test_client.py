@@ -1,5 +1,6 @@
 """BLE client: frames on the wire, connection reuse and release."""
 
+import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from bleak.backends.device import BLEDevice
@@ -97,3 +98,54 @@ async def test_disconnect_errors_are_swallowed(bleak: MagicMock) -> None:
     bleak.disconnect.side_effect = OSError
     await client.disconnect()
     await client.disconnect()  # nothing connected any more
+
+
+async def test_reads_retry_once_with_a_new_connection(bleak: MagicMock) -> None:
+    frames = bleak.read_gatt_char.side_effect
+    calls = {"n": 0}
+
+    def flaky(uuid: str) -> bytearray:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise TimeoutError
+        return frames(uuid)
+
+    bleak.read_gatt_char.side_effect = flaky
+    client = BerbelClient("hood")
+    state = await client.read_state(DEVICE)
+    await client.disconnect()
+    assert state.fan_level == 3
+    assert client_mod.establish_connection.await_count == 2  # type: ignore[attr-defined]
+
+
+async def test_press_is_not_repeated_but_always_released(bleak: MagicMock) -> None:
+    client = BerbelClient("hood")
+    with (
+        patch.object(client_mod.asyncio, "sleep", AsyncMock(side_effect=TimeoutError)),
+        pytest.raises(TimeoutError),
+    ):
+        await client.press(DEVICE, 0x03)
+    writes = [c.args for c in bleak.write_gatt_char.await_args_list]
+    assert writes == [(CHAR_BUTTON, b"\x00\x03"), (CHAR_BUTTON, b"\x00\x00")]
+    assert not client.connected
+
+
+async def test_idle_release(bleak: MagicMock) -> None:
+    client = BerbelClient("hood")
+    await client.read_state(DEVICE)
+    assert client.connected
+    client.release_after(0)
+    await asyncio.sleep(0.01)
+    await asyncio.sleep(0)
+    assert not client.connected
+    bleak.disconnect.assert_awaited_once()
+
+
+async def test_idle_release_waits_for_running_operation(bleak: MagicMock) -> None:
+    client = BerbelClient("hood")
+    await client.read_state(DEVICE)
+    async with client.lock:
+        client.release_after(0)
+        await asyncio.sleep(0.01)
+        assert client.connected
+    await client.disconnect()

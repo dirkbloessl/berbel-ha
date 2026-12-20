@@ -6,7 +6,14 @@ from typing import Final
 
 DOMAIN: Final = "berbel"
 MANUFACTURER: Final = "berbel"
-UPDATE_INTERVAL: Final = 30  # seconds
+# Adaptive polling: slow while the hood is idle, faster while it is running or
+# right after a command, so that changes made with the remote show up quickly
+# without keeping the hood's single Bluetooth connection busy all the time.
+UPDATE_INTERVAL_IDLE: Final = 60  # seconds
+UPDATE_INTERVAL_ACTIVE: Final = 15  # fan or after-run running, lift moving
+ACTIVE_AFTER_COMMAND: Final = 120  # seconds of active polling after a command
+POLL_RELEASE: Final = 2.0  # seconds to keep the connection after a plain poll
+MAX_POLL_FAILURES: Final = 3  # keep the last state for up to this many failed polls
 BERBEL_MANUFACTURER_ID: Final = 0x900C  # advertisement manufacturer data, as the berbel app filters
 SUPPORTED_NAME_PREFIXES: Final = ("SKE", "BERBEL")
 
@@ -25,8 +32,3 @@ FAN_START_TIMEOUT: Final = 15.0  # seconds to keep retrying the fan key
 LOWER_TIMEOUT: Final = 40.0  # lowering takes about 18 s
 FAN_RETRY_INTERVAL: Final = 2.0
 STATE_SETTLE: Final = 1.5  # seconds between a press and reading the result
-
-SERVICE_PRESS_BUTTON: Final = "press_button"
-ATTR_CODE: Final = "code"
-ATTR_KEY: Final = "key"
-ATTR_HOLD: Final = "hold"

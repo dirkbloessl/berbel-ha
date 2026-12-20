@@ -3,13 +3,8 @@
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import device_registry as dr
-import probatio as vol
-import pytest
 
 from custom_components.berbel.berbel_ble.models import BerbelState
-from custom_components.berbel.const import DOMAIN
 from custom_components.berbel.scene_model import kelvin_to_raw
 
 from .test_init import setup_hood
@@ -96,28 +91,3 @@ async def test_cover(hass: HomeAssistant, mock_hood: AsyncMock) -> None:
         await call(hass, "cover", "close_cover", LIFT)
     up.assert_awaited_once()
     down.assert_awaited_once()
-
-
-async def test_press_button_service(hass: HomeAssistant, mock_hood: AsyncMock) -> None:
-    entry = await setup_hood(hass)
-    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
-    with patch.object(entry.runtime_data, "async_press", AsyncMock()) as press:
-        await hass.services.async_call(
-            DOMAIN, "press_button", {"device_id": device.id, "code": 3}, blocking=True
-        )
-        press.assert_awaited_with(3, 0.5)
-        await hass.services.async_call(
-            DOMAIN,
-            "press_button",
-            {"device_id": device.id, "key": "lower", "hold": 3},
-            blocking=True,
-        )
-        press.assert_awaited_with(0x0D, 3.0)
-    with pytest.raises(vol.Invalid):
-        await hass.services.async_call(
-            DOMAIN, "press_button", {"device_id": device.id}, blocking=True
-        )
-    with pytest.raises(ServiceValidationError):
-        await hass.services.async_call(
-            DOMAIN, "press_button", {"device_id": "nope", "code": 3}, blocking=True
-        )
