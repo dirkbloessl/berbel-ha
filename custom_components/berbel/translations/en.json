@@ -39,7 +39,11 @@
           "fan_start_level": "Fan level when switched on",
           "down_light_kelvin": "Down light colour temperature when switched on",
           "ambient_light_kelvin": "Ambient light colour temperature when switched on",
-          "auto_lower": "Lower the hood automatically when starting the fan"
+          "auto_lower": "Lower the hood automatically when starting the fan",
+          "keep_connected": "Keep connected for live updates (the berbel app cannot connect meanwhile)"
+        },
+        "data_description": {
+          "keep_connected": "Home Assistant holds the hood's only Bluetooth connection and shows every change at once. Switch it off to use the berbel app; changes then show up within 15 to 60 seconds."
         }
       }
     }

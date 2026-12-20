@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 import logging
 
 from bleak import BleakClient
+from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.backends.device import BLEDevice
 from bleak_retry_connector import BleakClientWithServiceCache, establish_connection
 
@@ -24,6 +26,8 @@ _LOGGER = logging.getLogger(__name__)
 
 RETRY_DELAY = 0.5
 IDLE_DISCONNECT = 20.0  # release the hood so the berbel app can connect in between
+# The hood indicates changes on these, whatever caused them (panel, remote, app, us).
+NOTIFY_CHARS = (CHAR_STATUS, CHAR_STATE, CHAR_SETTINGS)
 
 
 class BerbelClient:
@@ -38,6 +42,14 @@ class BerbelClient:
         self._idle: asyncio.TimerHandle | None = None
         self._idle_task: asyncio.Task[None] | None = None
         self.lock = asyncio.Lock()
+        # Last frame seen per characteristic, from reads and indications.
+        self._frames: dict[str, bytes] = {}
+        # Called with the decoded state whenever the hood indicates a change.
+        self.on_state: Callable[[BerbelState], None] | None = None
+        # Called when the connection drops without us closing it.
+        self.on_disconnect: Callable[[], None] | None = None
+        # Keep the connection open for live updates; blocks the berbel app.
+        self.keep_connected = False
 
     @property
     def connected(self) -> bool:
@@ -47,10 +59,49 @@ class BerbelClient:
         self._cancel_idle()
         if self._client is None or not self._client.is_connected:
             _LOGGER.debug("Connecting to %s", ble_device.address)
-            self._client = await establish_connection(
-                BleakClientWithServiceCache, ble_device, self._name, max_attempts=3
+            client = await establish_connection(
+                BleakClientWithServiceCache,
+                ble_device,
+                self._name,
+                disconnected_callback=self._disconnected,
+                max_attempts=3,
             )
+            self._client = client
+            await self._subscribe(client)
         return self._client
+
+    async def _subscribe(self, client: BleakClient) -> None:
+        """Ask the hood to indicate changes; a hood without them is only polled."""
+        for uuid in NOTIFY_CHARS:
+            try:
+                await client.start_notify(uuid, self._indication)
+            except Exception as err:
+                _LOGGER.debug("No indications on %s: %s", uuid[:8], err)
+
+    def _indication(self, char: BleakGATTCharacteristic, data: bytearray) -> None:
+        uuid = char.uuid.lower()
+        if uuid not in NOTIFY_CHARS:
+            return
+        self._frames[uuid] = bytes(data)
+        if CHAR_STATUS not in self._frames or self.on_state is None:
+            return
+        self.on_state(self._state())
+
+    def _state(self) -> BerbelState:
+        return BerbelState.from_frames(
+            self._frames.get(CHAR_STATUS, b""),
+            self._frames.get(CHAR_STATE, b""),
+            self._frames.get(CHAR_SETTINGS, b""),
+        )
+
+    def _disconnected(self, client: BleakClient) -> None:
+        if client is not self._client:
+            return  # we closed it ourselves, or an older connection
+        _LOGGER.debug("Connection to the hood dropped")
+        self._client = None
+        self._cancel_idle()
+        if self.on_disconnect is not None:
+            self.on_disconnect()
 
     def _cancel_idle(self) -> None:
         if self._idle:
@@ -60,6 +111,8 @@ class BerbelClient:
     def release_after(self, delay: float = IDLE_DISCONNECT) -> None:
         """Disconnect after ``delay`` seconds without traffic."""
         self._cancel_idle()
+        if self.keep_connected:
+            return
         if self._client is not None:
             self._idle = asyncio.get_running_loop().call_later(delay, self._start_idle_disconnect)
 
@@ -125,6 +178,11 @@ class BerbelClient:
                 settings = await self._read(client, CHAR_SETTINGS)
             except Exception:
                 settings = b""
+            self._frames[CHAR_STATUS] = status
+            if state:
+                self._frames[CHAR_STATE] = state
+            if settings:
+                self._frames[CHAR_SETTINGS] = settings
             result = BerbelState.from_frames(status, state, settings)
             _LOGGER.debug("Status %s state %s -> %s", result.raw_status, result.raw_state, result)
             return result

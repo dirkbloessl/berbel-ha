@@ -177,6 +177,7 @@ async def test_options_flow(hass: HomeAssistant) -> None:
                 "fan_start_level": "3",
                 "down_light_kelvin": 4000,
                 "ambient_light_kelvin": 2700,
+                "keep_connected": True,
             },
         )
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -185,6 +186,7 @@ async def test_options_flow(hass: HomeAssistant) -> None:
         "fan_start_level": 3,
         "down_light_kelvin": 4000,
         "ambient_light_kelvin": 2700,
+        "keep_connected": True,
     }
 
 

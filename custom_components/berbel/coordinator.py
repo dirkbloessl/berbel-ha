@@ -40,8 +40,10 @@ from .const import (
     CONF_COOK_LIGHT_KELVIN,
     CONF_EFFECT_LIGHT_KELVIN,
     CONF_FAN_START_LEVEL,
+    CONF_KEEP_CONNECTED,
     DEFAULT_AUTO_LOWER,
     DEFAULT_FAN_START_LEVEL,
+    DEFAULT_KEEP_CONNECTED,
     DEFAULT_LIGHT_KELVIN,
     DOMAIN,
     FAN_RETRY_INTERVAL,
@@ -50,6 +52,7 @@ from .const import (
     MAX_POLL_FAILURES,
     NOT_ADVERTISING_REPAIR_DELAY,
     POLL_RELEASE,
+    RECONNECT_DELAY,
     STATE_SETTLE,
     UPDATE_INTERVAL_ACTIVE,
     UPDATE_INTERVAL_IDLE,
@@ -59,6 +62,10 @@ from .scene_model import HoodScene
 _LOGGER = logging.getLogger(__name__)
 
 type BerbelConfigEntry = ConfigEntry[BerbelCoordinator]
+
+
+def _frames(state: BerbelState) -> tuple[str, str, str]:
+    return state.raw_status, state.raw_state, state.raw_settings
 
 
 class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
@@ -77,6 +84,10 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
         self.address = address
         self.device_type: str | None = None
         self.client = BerbelClient(entry.title or DOMAIN)
+        self.client.on_state = self._async_hood_state
+        self.client.on_disconnect = self._async_connection_lost
+        self.client.keep_connected = self.keep_connected
+        self._reconnect_timer: CALLBACK_TYPE | None = None
         self._failures = 0
         self._active_until = 0.0
         self._repair_timer: CALLBACK_TYPE | None = None
@@ -150,6 +161,31 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
             self.hood_present = True
             self.async_clear_repair()
             self.hass.async_create_task(self.async_request_refresh())
+
+    @callback
+    def _async_hood_state(self, state: BerbelState) -> None:
+        """The hood indicated a change (panel, remote, app or our own command)."""
+        if self.data is not None and _frames(self.data) == _frames(state):
+            return  # the hood repeats unchanged frames every few seconds
+        _LOGGER.debug("Hood reported %s", state)
+        self._adapt_interval(state)
+        self.async_set_updated_data(state)
+
+    @callback
+    def _async_connection_lost(self) -> None:
+        if not self.keep_connected or self._reconnect_timer is not None:
+            return
+        self._reconnect_timer = async_call_later(self.hass, RECONNECT_DELAY, self._async_reconnect)
+
+    @callback
+    def _async_reconnect(self, _now: object) -> None:
+        self._reconnect_timer = None
+        if self.hood_present:
+            self.hass.async_create_task(self.async_request_refresh())
+
+    @property
+    def keep_connected(self) -> bool:
+        return bool(self.config_entry.options.get(CONF_KEEP_CONNECTED, DEFAULT_KEEP_CONNECTED))
 
     @property
     def auto_lower(self) -> bool:
@@ -406,7 +442,16 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
     async def async_lower(self) -> None:
         await self.async_press(BTN_LOWER)
 
-    async def async_shutdown(self) -> None:
+    @callback
+    def async_stop(self) -> None:
+        """Stop reconnecting and clear the repair issue; the entry is unloading."""
+        self.client.on_disconnect = None
+        if self._reconnect_timer is not None:
+            self._reconnect_timer()
+            self._reconnect_timer = None
         self.async_clear_repair()
+
+    async def async_shutdown(self) -> None:
+        self.async_stop()
         await super().async_shutdown()
         await self.client.disconnect()
