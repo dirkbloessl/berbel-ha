@@ -12,14 +12,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check tag matches manifest version
+      - name: Check tag matches manifest version and changelog
         run: |
+          version="${GITHUB_REF_NAME#v}"
           manifest=$(jq -r .version custom_components/berbel/manifest.json)
-          if [ "v${manifest}" != "${GITHUB_REF_NAME}" ]; then
+          if [ "${manifest}" != "${version}" ]; then
             echo "Tag ${GITHUB_REF_NAME} does not match manifest version ${manifest}"
             exit 1
           fi
+          # Release notes are the changelog section of this version.
+          awk -v v="${version}" '
+            $0 ~ "^## \\[" v "\\]" {found=1; next}
+            found && /^## \[/ {exit}
+            found {print}
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "CHANGELOG.md has no section for ${version}"
+            exit 1
+          fi
+      - name: Build zip for manual installation
+        run: cd custom_components/berbel && zip -qr "${GITHUB_WORKSPACE}/berbel.zip" . -x '__pycache__/*'
       - uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          body_path: release-notes.md
+          files: berbel.zip
           prerelease: ${{ contains(github.ref_name, '-') }}

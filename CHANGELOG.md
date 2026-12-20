@@ -1,0 +1,54 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html):
+
+- **major** for changes that need action from users, such as removed entities or options
+- **minor** for new features and newly supported hoods
+- **patch** for fixes
+
+## [Unreleased]
+
+Planned as 1.0.0, the first release of this fork. It replaces the original control method,
+so the fan works.
+
+### Added
+
+- Fan with four speeds (1, 2, 3, Power) and an *After-run* preset. Starting the fan lowers the
+  hood first, because the hood ignores fan keys while it is raised.
+- Colour temperature (2700 to 6500 K) for the down light and the ambient light.
+- Lift as a cover entity with position and opening/closing state.
+- Scenes as config sub-entries, with six default scenes (Cooking, Max cooking, Chill cooking,
+  Ambient, Light, All off) that can be changed or deleted.
+- Options for the fan start level, the colour temperatures used when switching lights on, and
+  automatic lowering.
+- After-run binary sensor, and diagnostic sensors for lift position and movement.
+- Automatic discovery by berbel's Bluetooth manufacturer ID, reconfiguration flow,
+  diagnostics download with redacted identifiers, availability from Bluetooth advertisements.
+- English and German translations, icon translations.
+- Read-only capture script (`tools/berbel_capture.py`) and issue templates to add new models.
+- Marketplace packaging, brand images, CI (hassfest, Marketplace validation, ruff, mypy,
+  pytest with coverage), Dependabot, release workflow.
+
+### Changed
+
+- The hood is controlled with remote-control key presses instead of writing the full-state
+  record, which reset other functions and could crash the hood.
+- Adaptive polling: every 60 s while idle, every 15 s while the fan, after-run or lift is
+  active and for two minutes after a command. The connection is released quickly after
+  plain polls, so the berbel app can still connect.
+- Bluetooth operations time out after 10 s, reads are retried once on a new connection, key
+  presses are never repeated and always released.
+- Requires Home Assistant 2026.9 or newer.
+
+### Removed
+
+- The `berbel.press_button` action of the 0.x development versions. Sending unverified key
+  codes to unknown models is unsafe; all verified keys are available as entities.
+
+## [0.1.0] - 2025
+
+Original integration by [dirkbloessl](https://github.com/dirkbloessl/berbel-ha).
+
+[Unreleased]: https://github.com/tak289/berbel-ha/commits/main
