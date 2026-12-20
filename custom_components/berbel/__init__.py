@@ -1,11 +1,11 @@
 """The berbel hood integration (BLE, button-code based)."""
+
 from __future__ import annotations
 
-import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS, Platform
 from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.helpers import config_validation as cv
+import probatio as vol
 
 from .const import CONF_AUTO_LOWER, DEFAULT_AUTO_LOWER, DOMAIN
 from .coordinator import BerbelCoordinator
@@ -13,7 +13,9 @@ from .coordinator import BerbelCoordinator
 PLATFORMS = [Platform.FAN, Platform.LIGHT, Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SENSOR]
 
 SERVICE_PRESS = "press_button"
-PRESS_SCHEMA = vol.Schema({vol.Required("code"): vol.All(vol.Coerce(int), vol.Range(min=1, max=0xFF))})
+PRESS_SCHEMA = vol.Schema(
+    {vol.Required("code"): vol.All(vol.Coerce(int), vol.Range(min=1, max=0xFF))}
+)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

@@ -1,4 +1,5 @@
 """Buttons for the hood lift."""
+
 from __future__ import annotations
 
 from homeassistant.components.button import ButtonEntity

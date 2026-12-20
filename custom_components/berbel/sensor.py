@@ -1,4 +1,5 @@
 """Lift position sensor for berbel hoods."""
+
 from __future__ import annotations
 
 from homeassistant.components.sensor import SensorEntity, SensorStateClass

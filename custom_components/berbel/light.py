@@ -1,4 +1,5 @@
 """Light entities for berbel hoods: on/off plus colour temperature."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -27,7 +28,10 @@ async def async_setup_entry(
 ) -> None:
     coordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities(
-        [BerbelLight(coordinator, "light_top", top=True), BerbelLight(coordinator, "light_bottom", top=False)]
+        [
+            BerbelLight(coordinator, "light_top", top=True),
+            BerbelLight(coordinator, "light_bottom", top=False),
+        ]
     )
 
 

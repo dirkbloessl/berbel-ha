@@ -1,4 +1,5 @@
 """BLE client for berbel hoods: sends remote button presses, reads status."""
+
 from __future__ import annotations
 
 import asyncio
@@ -8,7 +9,14 @@ from bleak import BleakClient
 from bleak.backends.device import BLEDevice
 from bleak_retry_connector import BleakClientWithServiceCache, establish_connection
 
-from .const import BUTTON_HOLD, CHAR_BUTTON, CHAR_DEVICE_TYPE, CHAR_SETTINGS, CHAR_STATE, CHAR_STATUS
+from .const import (
+    BUTTON_HOLD,
+    CHAR_BUTTON,
+    CHAR_DEVICE_TYPE,
+    CHAR_SETTINGS,
+    CHAR_STATE,
+    CHAR_STATUS,
+)
 from .models import BerbelState
 
 _LOGGER = logging.getLogger(__name__)
@@ -50,7 +58,7 @@ class BerbelClient:
         if client is not None:
             try:
                 await client.disconnect()
-            except Exception as err:  # noqa: BLE001
+            except Exception as err:
                 _LOGGER.debug("Disconnect error: %s", err)
 
     async def _run(self, ble_device: BLEDevice, func):
@@ -62,16 +70,18 @@ class BerbelClient:
 
     async def read_state(self, ble_device: BLEDevice) -> BerbelState:
         async def _read(client: BleakClient) -> BerbelState:
-            status = await client.read_gatt_char(CHAR_STATUS)
+            status = bytes(await client.read_gatt_char(CHAR_STATUS))
+            state: bytes
+            settings: bytes
             try:
-                state = await client.read_gatt_char(CHAR_STATE)
-            except Exception:  # noqa: BLE001 - diagnostics only
+                state = bytes(await client.read_gatt_char(CHAR_STATE))
+            except Exception:
                 state = b""
             try:
-                settings = await client.read_gatt_char(CHAR_SETTINGS)
-            except Exception:  # noqa: BLE001 - diagnostics only
+                settings = bytes(await client.read_gatt_char(CHAR_SETTINGS))
+            except Exception:
                 settings = b""
-            result = BerbelState.from_frames(bytes(status), bytes(state), bytes(settings))
+            result = BerbelState.from_frames(status, state, settings)
             _LOGGER.debug("Status %s state %s -> %s", result.raw_status, result.raw_state, result)
             return result
 

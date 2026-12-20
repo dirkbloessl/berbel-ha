@@ -1,4 +1,5 @@
 """Data model and status parsing for berbel hoods."""
+
 from __future__ import annotations
 
 import dataclasses
@@ -6,6 +7,8 @@ import dataclasses
 from .const import (
     LIFT_BOTTOM,
     LIFT_MOVING,
+    SETTINGS_COOK_TEMP,
+    SETTINGS_EFFECT_TEMP,
     ST_COOK_LIGHT,
     ST_EFFECT_LIGHT,
     ST_FAN_1,
@@ -21,8 +24,6 @@ from .const import (
     STATE_FAN,
     STATE_LIFT,
     STATE_POSITION,
-    SETTINGS_COOK_TEMP,
-    SETTINGS_EFFECT_TEMP,
 )
 
 
@@ -39,13 +40,13 @@ def _bit(frame: bytes, field: tuple[int, int], all_bits: bool = False) -> bool:
 class BerbelState:
     """Decoded hood state."""
 
-    fan_level: int = 0                 # 0 off, 1-3, 4 = power
-    light_top_on: bool = False         # effect light
-    light_bottom_on: bool = False      # cooktop / down lights
+    fan_level: int = 0  # 0 off, 1-3, 4 = power
+    light_top_on: bool = False  # effect light
+    light_bottom_on: bool = False  # cooktop / down lights
     postrun_active: bool = False
     moving: bool = False
-    position: int | None = None        # 0 = top, 100 = bottom (lowered)
-    temp_top: int | None = None        # 0 cold .. 250 warm
+    position: int | None = None  # 0 = top, 100 = bottom (lowered)
+    temp_top: int | None = None  # 0 cold .. 250 warm
     temp_bottom: int | None = None
     raw_status: str = ""
     raw_state: str = ""
@@ -56,12 +57,15 @@ class BerbelState:
         return None if self.position is None else self.position >= 95
 
     @classmethod
-    def from_frames(cls, status: bytes, state: bytes = b"", settings: bytes = b"") -> "BerbelState":
+    def from_frames(cls, status: bytes, state: bytes = b"", settings: bytes = b"") -> BerbelState:
         """Decode f006f006 (preferred), falling back to the f006f005 bitmask frame."""
         if status and all(b == 0x11 for b in status):  # sync frame after connect
             status = b""
-        result = cls(raw_status=bytes(status).hex(), raw_state=bytes(state).hex(),
-                     raw_settings=bytes(settings).hex())
+        result = cls(
+            raw_status=bytes(status).hex(),
+            raw_state=bytes(state).hex(),
+            raw_settings=bytes(settings).hex(),
+        )
 
         if len(state) > STATE_AFTERRUN:
             result.fan_level = min(state[STATE_FAN], 4)

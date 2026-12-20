@@ -200,3 +200,11 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 This integration is not officially affiliated with or endorsed by berbel Ablufttechnik GmbH. It is an independent, community-driven project.
 
 Use at your own risk. The developer is not responsible for any damage to your device or property.
+## 🧪 Development
+
+```bash
+python3.14 -m venv .venv && . .venv/bin/activate
+pip install -r requirements_test.txt
+ruff check . && ruff format --check . && mypy custom_components/berbel
+pytest
+```

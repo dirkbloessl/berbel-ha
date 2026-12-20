@@ -1,4 +1,5 @@
 """Fan entity for berbel hoods."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -53,7 +54,11 @@ class BerbelFan(BerbelEntity, FanEntity):
         }
 
     async def async_set_percentage(self, percentage: int) -> None:
-        level = 0 if percentage == 0 else max(1, round(percentage_to_ranged_value(SPEED_RANGE, percentage)))
+        level = (
+            0
+            if percentage == 0
+            else max(1, round(percentage_to_ranged_value(SPEED_RANGE, percentage)))
+        )
         await self.coordinator.async_set_fan_level(level)
 
     async def async_turn_on(
