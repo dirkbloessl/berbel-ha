@@ -59,10 +59,10 @@
     },
     "light": {
       "light_top": {
-        "name": "Effect light (ambient)"
+        "name": "Ambient light"
       },
       "light_bottom": {
-        "name": "Down lights"
+        "name": "Down light"
       }
     },
     "binary_sensor": {

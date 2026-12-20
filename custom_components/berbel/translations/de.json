@@ -59,10 +59,10 @@
     },
     "light": {
       "light_top": {
-        "name": "Effektbeleuchtung (Ambiente)"
+        "name": "Ambientelicht"
       },
       "light_bottom": {
-        "name": "Downlights"
+        "name": "Downlight"
       }
     },
     "binary_sensor": {
