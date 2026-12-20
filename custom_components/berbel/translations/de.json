@@ -77,18 +77,7 @@
         "name": "Lift fährt"
       }
     },
-    "button": {
-      "raise": {
-        "name": "Haube hochfahren"
-      },
-      "lower": {
-        "name": "Haube absenken"
-      }
-    },
     "sensor": {
-      "lift_position": {
-        "name": "Liftposition"
-      },
       "filter_saturation": {
         "name": "Filtersättigung"
       }
