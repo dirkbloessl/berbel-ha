@@ -71,7 +71,7 @@ class BerbelFan(BerbelEntity, FanEntity):
         if preset_mode == PRESET_AFTER_RUN:
             await self.coordinator.async_start_after_run()
         elif percentage is None:
-            await self.coordinator.async_set_fan_level(1)
+            await self.coordinator.async_set_fan_level(self.coordinator.fan_start_level)
         else:
             await self.async_set_percentage(percentage)
 

@@ -27,6 +27,13 @@ from .berbel_ble.const import (
     TEMP_MAX,
 )
 from .const import (
+    CONF_AUTO_LOWER,
+    CONF_COOK_LIGHT_KELVIN,
+    CONF_EFFECT_LIGHT_KELVIN,
+    CONF_FAN_START_LEVEL,
+    DEFAULT_AUTO_LOWER,
+    DEFAULT_FAN_START_LEVEL,
+    DEFAULT_LIGHT_KELVIN,
     DOMAIN,
     FAN_RETRY_INTERVAL,
     FAN_START_TIMEOUT,
@@ -45,9 +52,7 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
 
     config_entry: BerbelConfigEntry
 
-    def __init__(
-        self, hass: HomeAssistant, entry: BerbelConfigEntry, address: str, auto_lower: bool
-    ) -> None:
+    def __init__(self, hass: HomeAssistant, entry: BerbelConfigEntry, address: str) -> None:
         super().__init__(
             hass,
             _LOGGER,
@@ -56,10 +61,21 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
             update_interval=timedelta(seconds=UPDATE_INTERVAL),
         )
         self.address = address
-        self.auto_lower = auto_lower
         self.device_type: str | None = None
         self.client = BerbelClient(entry.title or DOMAIN)
         self._failures = 0
+
+    @property
+    def auto_lower(self) -> bool:
+        return bool(self.config_entry.options.get(CONF_AUTO_LOWER, DEFAULT_AUTO_LOWER))
+
+    @property
+    def fan_start_level(self) -> int:
+        return int(self.config_entry.options.get(CONF_FAN_START_LEVEL, DEFAULT_FAN_START_LEVEL))
+
+    def light_kelvin(self, top: bool) -> int:
+        key = CONF_EFFECT_LIGHT_KELVIN if top else CONF_COOK_LIGHT_KELVIN
+        return int(self.config_entry.options.get(key, DEFAULT_LIGHT_KELVIN))
 
     def _ble_device(self) -> BLEDevice:
         device = bluetooth.async_ble_device_from_address(self.hass, self.address, connectable=True)

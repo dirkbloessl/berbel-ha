@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -101,7 +102,7 @@ def fast_timing(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def make_coordinator(hood: FakeHood, auto_lower: bool = True) -> coord_mod.BerbelCoordinator:
     coordinator = coord_mod.BerbelCoordinator.__new__(coord_mod.BerbelCoordinator)
-    coordinator.auto_lower = auto_lower
+    coordinator.config_entry = SimpleNamespace(options={"auto_lower": auto_lower})  # type: ignore[assignment]
     coordinator.client = hood  # type: ignore[assignment]
     coordinator.data = None  # type: ignore[assignment]
     coordinator._ble_device = lambda: object()  # type: ignore[method-assign]
@@ -198,3 +199,16 @@ def test_kelvin_conversion() -> None:
 
 def test_sync_frame_is_ignored() -> None:
     assert BerbelState.from_frames(b"\x11" * 13).fan_level == 0
+
+
+def test_option_defaults() -> None:
+    coordinator = make_coordinator(FakeHood())
+    coordinator.config_entry = SimpleNamespace(options={})  # type: ignore[assignment]
+    assert coordinator.auto_lower is True
+    assert coordinator.fan_start_level == 2
+    assert coordinator.light_kelvin(True) == 3000
+    coordinator.config_entry = SimpleNamespace(  # type: ignore[assignment]
+        options={"fan_start_level": 4, "down_light_kelvin": 5000}
+    )
+    assert coordinator.fan_start_level == 4
+    assert coordinator.light_kelvin(False) == 5000

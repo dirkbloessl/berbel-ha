@@ -36,6 +36,9 @@
       "init": {
         "title": "berbel Optionen",
         "data": {
+          "fan_start_level": "Lüfterstufe beim Einschalten",
+          "down_light_kelvin": "Farbtemperatur Downlights beim Einschalten",
+          "ambient_light_kelvin": "Farbtemperatur Ambientelicht beim Einschalten",
           "auto_lower": "Haube beim Einschalten des Lüfters automatisch absenken"
         }
       }
@@ -120,6 +123,16 @@
     },
     "after_run_fan_off": {
       "message": "Der Lüfter ist aus, es gibt keinen Nachlauf zu starten."
+    }
+  },
+  "selector": {
+    "fan_start_level": {
+      "options": {
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "Power"
+      }
     }
   }
 }
