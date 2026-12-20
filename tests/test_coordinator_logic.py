@@ -87,10 +87,10 @@ class FakeHood:
     async def press(self, _ble: Any, code: int, hold: float = 0.5) -> None:
         self.presses.append(code)
         if code == 0x0A and hold > 1.0:
-            # One-key dimmer, as measured: starts after 1.1 s, 32 steps/s, alternates.
+            # One-key dimmer, as measured: starts after 1.1 s, about 29 steps/s, alternates.
             self.holds.append(hold)
             if self.bottom:
-                step = round(max(0.0, hold - 1.1) * 32)
+                step = round(max(0.0, hold - 1.1) * 29)
                 self.brightness = max(
                     10, min(255, self.brightness + (step if self.dim_up else -step))
                 )
