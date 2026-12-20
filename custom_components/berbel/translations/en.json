@@ -67,7 +67,7 @@
     },
     "binary_sensor": {
       "postrun": {
-        "name": "Postrun"
+        "name": "After-run"
       },
       "moving": {
         "name": "Lift moving"
@@ -92,30 +92,6 @@
       }
     }
   },
-  "services": {
-    "press_button": {
-      "name": "Press remote key",
-      "description": "Press a key of the berbel remote on one hood.",
-      "fields": {
-        "device_id": {
-          "name": "Device",
-          "description": "The berbel hood."
-        },
-        "code": {
-          "name": "Code",
-          "description": "Raw key code (advanced), instead of a key."
-        },
-        "key": {
-          "name": "Key",
-          "description": "The remote key to press."
-        },
-        "hold": {
-          "name": "Hold",
-          "description": "How long the key is held, for long-press functions."
-        }
-      }
-    }
-  },
   "exceptions": {
     "not_reachable": {
       "message": "The berbel hood {address} is not reachable over Bluetooth. Is it powered and is the berbel app disconnected?"
@@ -125,9 +101,6 @@
     },
     "command_failed": {
       "message": "The berbel hood did not accept the command: {error}"
-    },
-    "invalid_device": {
-      "message": "Device {device_id} is not a berbel hood."
     },
     "after_run_fan_off": {
       "message": "The fan is off, so there is no after-run to start."
@@ -164,21 +137,6 @@
         "keep": "Unchanged",
         "on": "On",
         "off": "Off"
-      }
-    },
-    "key": {
-      "options": {
-        "power": "Power (on/off)",
-        "fan_1": "Fan level 1",
-        "fan_2": "Fan level 2",
-        "fan_3": "Fan level 3",
-        "fan_power": "Fan Power",
-        "after_run": "After-run / level 0",
-        "ambient_light": "Ambient light",
-        "down_light": "Down light",
-        "raise": "Raise hood",
-        "lower": "Lower hood",
-        "favourite": "Favourite"
       }
     }
   },
@@ -219,6 +177,12 @@
       "abort": {
         "reconfigure_successful": "Scene saved."
       }
+    }
+  },
+  "issues": {
+    "not_advertising": {
+      "title": "berbel hood {name} is not reachable over Bluetooth",
+      "description": "The hood {name} has not sent any Bluetooth signal for 15 minutes, so Home Assistant cannot reach it.\n\nThe hood can stop advertising after a while. Press the **Bluetooth button** on the hood to switch Bluetooth on again; no new pairing is needed. Also make sure the berbel app is closed and the hood has power.\n\nThis message disappears by itself as soon as the hood is reachable again."
     }
   }
 }

@@ -1,15 +1,24 @@
 """Setup, default scenes and scene sub-entries."""
 
+from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from homeassistant.helpers import entity_registry as er, issue_registry as ir
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.berbel.const import DOMAIN
+from custom_components.berbel.berbel_ble import BerbelState
+from custom_components.berbel.const import (
+    DOMAIN,
+    MAX_POLL_FAILURES,
+    POLL_RELEASE,
+    UPDATE_INTERVAL_ACTIVE,
+    UPDATE_INTERVAL_IDLE,
+)
 from custom_components.berbel.scene_model import DEFAULT_SCENES, SUBENTRY_SCENE, HoodScene
 
 from . import HOOD_ADDRESS
@@ -121,3 +130,81 @@ async def test_availability_follows_advertisements(
     await hass.async_block_till_done()
     assert hass.states.get("fan.berbel_hood_fan").state != "unavailable"
     mock_hood.read_state.assert_awaited()
+
+
+async def test_no_connection_attempt_while_not_advertising(
+    hass: HomeAssistant, mock_hood: AsyncMock
+) -> None:
+    entry = await setup_hood(hass)
+    coordinator = entry.runtime_data
+    coordinator._async_unavailable(None)
+    mock_hood.read_state.reset_mock()
+    await coordinator.async_refresh()
+    mock_hood.read_state.assert_not_awaited()
+    assert not coordinator.last_update_success
+
+
+async def test_polling_adapts_to_activity(hass: HomeAssistant, mock_hood: AsyncMock) -> None:
+    entry = await setup_hood(hass)
+    coordinator = entry.runtime_data
+    assert coordinator.update_interval == timedelta(seconds=UPDATE_INTERVAL_IDLE)
+    mock_hood.release_after.assert_called_with(POLL_RELEASE)
+
+    mock_hood.read_state.return_value = BerbelState(fan_level=2, position=100)
+    await coordinator.async_refresh()
+    assert coordinator.update_interval == timedelta(seconds=UPDATE_INTERVAL_ACTIVE)
+
+    mock_hood.read_state.return_value = BerbelState(position=100)
+    await coordinator.async_refresh()
+    assert coordinator.update_interval == timedelta(seconds=UPDATE_INTERVAL_IDLE)
+
+    # Right after a command the hood is polled faster for a while.
+    await coordinator.async_set_light(top=True, on=True)
+    assert coordinator.update_interval == timedelta(seconds=UPDATE_INTERVAL_ACTIVE)
+    mock_hood.release_after.reset_mock()
+    await coordinator.async_refresh()
+    mock_hood.release_after.assert_not_called()
+
+
+async def test_failed_polls_keep_last_state(hass: HomeAssistant, mock_hood: AsyncMock) -> None:
+    entry = await setup_hood(hass)
+    coordinator = entry.runtime_data
+    mock_hood.read_state.side_effect = TimeoutError
+    for _ in range(MAX_POLL_FAILURES - 1):
+        await coordinator.async_refresh()
+        assert coordinator.last_update_success
+    await coordinator.async_refresh()
+    assert not coordinator.last_update_success
+
+
+async def test_repair_issue_when_hood_stays_silent(
+    hass: HomeAssistant, mock_hood: AsyncMock
+) -> None:
+    entry = await setup_hood(hass)
+    coordinator = entry.runtime_data
+    issues = ir.async_get(hass)
+    issue_id = f"not_advertising_{entry.entry_id}"
+
+    coordinator._async_unavailable(None)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=5))
+    await hass.async_block_till_done()
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
+
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=16))
+    await hass.async_block_till_done()
+    issue = issues.async_get_issue(DOMAIN, issue_id)
+    assert issue is not None
+    assert issue.translation_key == "not_advertising"
+
+    coordinator._async_advertisement(None, None)
+    await hass.async_block_till_done()
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
+
+
+async def test_unload_removes_repair_issue(hass: HomeAssistant, mock_hood: AsyncMock) -> None:
+    entry = await setup_hood(hass)
+    entry.runtime_data._async_unavailable(None)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=16))
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert not ir.async_get(hass).issues

@@ -1,0 +1,43 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "postrun": {
+        "default": "mdi:fan-clock",
+        "state": {
+          "off": "mdi:fan-off"
+        }
+      }
+    },
+    "button": {
+      "lower": {
+        "default": "mdi:arrow-down-bold"
+      },
+      "raise": {
+        "default": "mdi:arrow-up-bold"
+      }
+    },
+    "fan": {
+      "fan": {
+        "default": "mdi:fan",
+        "state_attributes": {
+          "preset_mode": {
+            "default": "mdi:fan",
+            "state": {
+              "after_run": "mdi:fan-clock"
+            }
+          }
+        }
+      }
+    },
+    "scene": {
+      "hood_scene": {
+        "default": "mdi:stove"
+      }
+    },
+    "sensor": {
+      "lift_position": {
+        "default": "mdi:arrow-up-down"
+      }
+    }
+  }
+}

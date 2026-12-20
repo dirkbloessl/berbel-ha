@@ -16,11 +16,16 @@ locally, with no cloud and no extra hardware beyond a Bluetooth adapter or an ES
 
 ## Supported devices
 
-| Hood | Status |
-|---|---|
-| Skyline Edge Base | Tested |
-| Skyline Edge Play | Expected to work for the fan, lights and lift (same protocol), not tested |
-| Other berbel hoods with berbel Connect / the berbel app | Unknown, feedback welcome |
+| Hood | Status | Fan | Lights | Lift |
+|---|---|---|---|---|
+| Skyline Edge Base | **Supported**, tested | ✓ | ✓ down light and ambient light, colour temperature | ✓ |
+| Skyline Edge Play | Not confirmed yet; same device family as the Base, so it most likely works | ? | ? | ? |
+| Other berbel hoods that work with the berbel app, such as Skyline Frame or hoods with sound | Not supported yet | | | |
+
+Other models are added when owners share a capture of their hood, see
+[Adding support for your hood](#adding-support-for-your-hood). Until a model is confirmed, the
+integration only sets up hoods that advertise berbel's Bluetooth ID, and it only sends the keys that
+were verified on a Skyline Edge Base.
 
 ## Features
 
@@ -35,8 +40,14 @@ locally, with no cloud and no extra hardware beyond a Bluetooth adapter or an ES
 | *Lift position, Lift moving* | Diagnostic sensors, disabled by default |
 | *Raise hood, Lower hood* | Buttons for the lift keys, disabled by default (the cover replaces them) |
 
-Plus a [`berbel.press_button`](#action-berbelpress_button) action for any key of the berbel remote,
-a diagnostics download, and English and German translations.
+Plus a diagnostics download, and English and German translations.
+
+## What you can do with it
+
+- Start the fan at your preferred level and lower the hood with one tap, or from a voice assistant.
+- Put cooking, ambient and off states on a wall switch or KNX scene, see [Scenes](#scenes).
+- Turn the ambient light on in the evening with a warm colour, as part of your lighting scenes.
+- Notice when the hood is still in after-run before you leave the house.
 
 ## Requirements
 
@@ -98,8 +109,9 @@ and **Delete**. Per scene you choose:
 - **Fan:** off, 1, 2, 3, Power or unchanged
 - **Down light** and **Ambient light**, separately: on with a colour temperature, off, or unchanged
 
-The scene is applied in a safe order: lower the hood, set the lights, set the fan, and raise the
-hood last.
+A scene is applied step by step: lights that switch on, lower the hood, set the fan, raise the
+hood, lights that switch off. Switching on therefore goes *lights, hood down, fan*, and switching
+off goes *fan, hood up, lights*.
 
 These six scenes are created when the hood is first added. You can change or delete them.
 
@@ -109,7 +121,7 @@ These six scenes are created when the hood is first added. You can change or del
 | Max cooking | down | Power | on, 5000 K | on, 5000 K |
 | Chill cooking | down | 1 | on, 5000 K | on, 5000 K |
 | Ambient | unchanged | unchanged | off | on, 2700 K |
-| Light | unchanged | unchanged | on, 4000 K | off |
+| Light | unchanged | unchanged | on, 2700 K | on, 2700 K |
 | All off | up | off | off | off |
 
 ### Example: KNX scene to hood scene
@@ -123,25 +135,32 @@ target:
   entity_id: scene.berbel_hood_cooking
 ```
 
-## Action: `berbel.press_button`
+## How data is updated
 
-Presses a key of the berbel remote on one hood.
+The hood is polled over Bluetooth: every 60 seconds while it is idle, and every 15 seconds while
+the fan, after-run or lift is active and for two minutes after a command from Home Assistant.
+Changes made with the remote or the berbel app therefore show up within 15 to 60 seconds. After a
+plain poll the connection is released after 2 seconds, after a command after 20 seconds. While the
+hood stops advertising (out of range, switched off, or the app is connected) the integration does
+not try to connect and shows the entities as unavailable.
 
-```yaml
-action: berbel.press_button
-data:
-  device_id: <your hood>
-  key: fan_2          # or code: 3 for a raw key code
-  hold: 0.5           # seconds, optional
-```
+## Known limitations
 
-Keys: `power`, `fan_1`, `fan_2`, `fan_3`, `fan_power`, `after_run`, `ambient_light`, `down_light`,
-`raise`, `lower`, `favourite`. `hold` is for long-press functions, because the hood measures how long a
-key is held.
+- The hood takes only one Bluetooth connection. While the berbel app is connected, Home Assistant
+  cannot reach the hood, and while Home Assistant sends a command the app cannot connect.
+- The lift has no stop command: open and close always run to the end position (about 18 seconds).
+- The hood ignores fan keys while it is raised, so starting the fan lowers it first.
+- Brightness cannot be dimmed from Home Assistant; the lights are on/off with colour temperature.
+- Power, favourite and the other keys of the remote are not available, because their effect is not
+  verified.
+- Filter (Permalyt) status and fault messages are not shown yet.
 
 ## Troubleshooting
 
-- **"Not reachable over Bluetooth" or the entities are unavailable:** the hood is out of range or
+- **"Not reachable over Bluetooth" or the entities are unavailable:** the hood can stop sending
+  Bluetooth signals after a while. Press the **Bluetooth button** on the hood; no new pairing is
+  needed. If the hood stays silent for 15 minutes, Home Assistant shows a repair notice with this
+  hint, and the notice disappears when the hood is back. Other causes: the hood is out of range or
   switched off at the mains, or the berbel app is connected. Close the app, then check the hood under
   **Settings → System → Hardware → Bluetooth**. An ESPHome Bluetooth proxy near the kitchen helps
   with range.
@@ -168,6 +187,35 @@ settings, which the integration updates one value at a time.
 Protocol background:
 [tfohlmeister/berbel-remote](https://github.com/tfohlmeister/berbel-remote/blob/main/REVERSE_ENGINEERING.md).
 
+## Adding support for your hood
+
+Support for another model needs to know which Bluetooth characteristics it has and which bytes
+change when you use it. A small script collects exactly that. It **only reads** from the hood, it
+never writes, so it cannot change or damage anything.
+
+1. Disable the berbel integration in Home Assistant (if installed) and close the berbel app,
+   because the hood accepts only one connection.
+2. On a computer or Raspberry Pi with Bluetooth near the hood, with Python 3.11 or newer:
+
+   ```bash
+   python3 -m pip install bleak
+   curl -O https://raw.githubusercontent.com/tak289/berbel-ha/main/tools/berbel_capture.py
+   python3 berbel_capture.py scan
+   python3 berbel_capture.py capture --device 1 --watch 180
+   ```
+
+3. During the 180 seconds, use the **remote** one function at a time (each fan level, after-run,
+   each light, the lift, special features such as sound or colours) and type a short note with
+   Enter each time, for example `fan 2` or `light on`.
+4. Open `berbel-capture.json`, check it, and attach it to a
+   [New hood model](https://github.com/tak289/berbel-ha/issues/new?template=new_model.yml) issue
+   together with the exact model name.
+
+The script replaces the Bluetooth address, removes serial numbers and masks any bytes equal to the
+address. All berbel hoods with the berbel app use Bluetooth Low Energy, so there is no USB or other
+protocol to capture. Features such as sound or RGB lights become entities once their bytes are
+known.
+
 ## Differences from the original
 
 [dirkbloessl/berbel-ha](https://github.com/dirkbloessl/berbel-ha) wrote fixed frames to the hood's
@@ -177,10 +225,18 @@ worked reliably. This fork:
 - controls the hood through remote key presses, so the fan works, including Power and after-run
 - adds colour temperature, the lift cover, scenes and configurable defaults
 - discovers hoods by berbel's Bluetooth manufacturer ID
-- follows current Home Assistant practice, with a test suite and Marketplace packaging
+- follows current Home Assistant practice, with a test suite and Marketplace packaging, and
+  tracks the [quality scale](custom_components/berbel/quality_scale.yaml) with Gold as the target
 
 It keeps the domain `berbel` and the IDs of the fan and lights. Existing automations keep working
 after you remove the original from the Marketplace and install this one.
+
+## Removal
+
+1. Go to **Settings → Devices & services → berbel hood (BLE)**, open the menu (⋮) of the entry and
+   choose **Delete**. This removes the hood, its entities and its scenes.
+2. To remove the code as well, open **Settings → Marketplace**, find **berbel hood (BLE)** and
+   choose **Remove**, then restart Home Assistant.
 
 ## Contributing
 
@@ -197,8 +253,21 @@ pytest --cov=custom_components.berbel
 
 ### Releasing
 
-Bump `version` in `custom_components/berbel/manifest.json`, merge, and push a tag `vX.Y.Z`
-(`vX.Y.Z-beta.N` for a pre-release). The release workflow checks that the tag matches the manifest.
+Versions follow [semantic versioning](https://semver.org): major for changes that need action from
+users, minor for features and new models, patch for fixes. Move the *Unreleased* entries in
+[CHANGELOG.md](CHANGELOG.md) into a new version section, bump `version` in
+`custom_components/berbel/manifest.json`, merge, and push a tag `vX.Y.Z` (`vX.Y.Z-beta.N` for a
+pre-release). The release workflow checks the tag against the manifest and the changelog, and
+publishes the changelog section as release notes with a zip for manual installation.
+
+## Credits
+
+- [dirkbloessl/berbel-ha](https://github.com/dirkbloessl/berbel-ha), the original integration
+- [tfohlmeister/berbel-remote](https://github.com/tfohlmeister/berbel-remote), the protocol
+  reverse engineering
+
+berbel is a trademark of berbel Ablufttechnik GmbH. This project is not affiliated with berbel and
+uses no berbel logos.
 
 ## License
 

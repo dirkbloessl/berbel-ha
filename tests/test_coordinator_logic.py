@@ -114,6 +114,8 @@ def make_coordinator(hood: FakeHood, auto_lower: bool = True) -> coord_mod.Berbe
     coordinator.client = hood  # type: ignore[assignment]
     coordinator.data = None  # type: ignore[assignment]
     coordinator._ble_device = object  # type: ignore[method-assign]
+    coordinator._active_until = 0.0
+    coordinator.update_interval = None
     coordinator.async_set_updated_data = lambda s: setattr(coordinator, "data", s)  # type: ignore[method-assign]
     return coordinator
 
@@ -226,7 +228,8 @@ async def test_scene_cooking_from_raised_and_off() -> None:
     hood = FakeHood(raised=True)
     coordinator = make_coordinator(hood)
     await coordinator.async_apply_scene(HoodScene.from_data(DEFAULT_SCENES["Cooking"]))
-    assert hood.presses[0] == 0x0D  # lowered before anything else
+    # lights on, then lower, then fan
+    assert hood.presses == [0x0A, 0x06, 0x0D, 0x03]
     assert not hood.raised
     assert hood.top and hood.bottom
     assert hood.fan == 2
@@ -238,7 +241,8 @@ async def test_scene_all_off_raises_last() -> None:
     hood.fan, hood.top, hood.bottom = 3, True, True
     coordinator = make_coordinator(hood)
     await coordinator.async_apply_scene(HoodScene.from_data(DEFAULT_SCENES["All off"]))
-    assert hood.presses[-1] == 0x09
+    # fan off, then raise, then lights off
+    assert hood.presses == [0x0C, 0x0C, 0x09, 0x0A, 0x06]
     assert hood.raised
     assert hood.fan == 0
     assert not hood.top
@@ -256,8 +260,7 @@ async def test_scene_ambient_leaves_fan_and_lift_alone() -> None:
     assert hood.top
     assert not hood.bottom
     assert hood.settings[7] == 250
-    assert 0x0D not in hood.presses
-    assert 0x09 not in hood.presses
+    assert hood.presses == [0x06, 0x0A]  # ambient on first, down light off last
 
 
 async def test_lift_already_at_target_does_nothing() -> None:

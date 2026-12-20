@@ -46,11 +46,9 @@ async def async_setup_entry(
 class BerbelScene(BerbelEntity, Scene):
     """Applies lift, fan and light settings in one go."""
 
-    _attr_icon = "mdi:stove"
-
     def __init__(self, coordinator: BerbelCoordinator, subentry: ConfigSubentry) -> None:
         super().__init__(coordinator, f"scene_{subentry.subentry_id}")
-        self._attr_translation_key = None
+        self._attr_translation_key = "hood_scene"
         self._attr_name = subentry.title
         self._scene = HoodScene.from_data(subentry.data)
 

@@ -16,8 +16,10 @@ from homeassistant.components.bluetooth import (
     BluetoothServiceInfoBleak,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .berbel_ble import BerbelClient, BerbelState
@@ -33,6 +35,7 @@ from .berbel_ble.const import (
     TEMP_MAX,
 )
 from .const import (
+    ACTIVE_AFTER_COMMAND,
     CONF_AUTO_LOWER,
     CONF_COOK_LIGHT_KELVIN,
     CONF_EFFECT_LIGHT_KELVIN,
@@ -44,8 +47,12 @@ from .const import (
     FAN_RETRY_INTERVAL,
     FAN_START_TIMEOUT,
     LOWER_TIMEOUT,
+    MAX_POLL_FAILURES,
+    NOT_ADVERTISING_REPAIR_DELAY,
+    POLL_RELEASE,
     STATE_SETTLE,
-    UPDATE_INTERVAL,
+    UPDATE_INTERVAL_ACTIVE,
+    UPDATE_INTERVAL_IDLE,
 )
 from .scene_model import HoodScene
 
@@ -65,12 +72,14 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
             _LOGGER,
             config_entry=entry,
             name=f"{DOMAIN}_{address}",
-            update_interval=timedelta(seconds=UPDATE_INTERVAL),
+            update_interval=timedelta(seconds=UPDATE_INTERVAL_IDLE),
         )
         self.address = address
         self.device_type: str | None = None
         self.client = BerbelClient(entry.title or DOMAIN)
         self._failures = 0
+        self._active_until = 0.0
+        self._repair_timer: CALLBACK_TYPE | None = None
         self.hood_present = True
 
     @callback
@@ -91,20 +100,55 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
             )
         )
 
+    @property
+    def _issue_id(self) -> str:
+        return f"not_advertising_{self.config_entry.entry_id}"
+
     @callback
     def _async_unavailable(self, _info: BluetoothServiceInfoBleak) -> None:
         if self.hood_present:
-            _LOGGER.debug("Hood stopped advertising")
+            _LOGGER.info("berbel hood is not advertising any more, marking it unavailable")
             self.hood_present = False
             self.async_update_listeners()
+            # The hood can stop advertising for good until its Bluetooth button
+            # is pressed; tell the user if it stays away.
+            self._cancel_repair_timer()
+            self._repair_timer = async_call_later(
+                self.hass, NOT_ADVERTISING_REPAIR_DELAY, self._async_create_repair
+            )
+
+    @callback
+    def _async_create_repair(self, _now: object) -> None:
+        self._repair_timer = None
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            self._issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="not_advertising",
+            translation_placeholders={"name": self.config_entry.title},
+        )
+
+    @callback
+    def _cancel_repair_timer(self) -> None:
+        if self._repair_timer is not None:
+            self._repair_timer()
+            self._repair_timer = None
+
+    @callback
+    def async_clear_repair(self) -> None:
+        self._cancel_repair_timer()
+        ir.async_delete_issue(self.hass, DOMAIN, self._issue_id)
 
     @callback
     def _async_advertisement(
         self, _info: BluetoothServiceInfoBleak, _change: BluetoothChange
     ) -> None:
         if not self.hood_present:
-            _LOGGER.debug("Hood is advertising again")
+            _LOGGER.info("berbel hood is advertising again")
             self.hood_present = True
+            self.async_clear_repair()
             self.hass.async_create_task(self.async_request_refresh())
 
     @property
@@ -129,8 +173,28 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
             )
         return device
 
+    def _adapt_interval(self, state: BerbelState) -> None:
+        """Poll faster while something is happening, slowly when idle."""
+        active = (
+            bool(state.fan_level)
+            or state.postrun_active
+            or state.moving
+            or time.monotonic() < self._active_until
+        )
+        seconds = UPDATE_INTERVAL_ACTIVE if active else UPDATE_INTERVAL_IDLE
+        if self.update_interval != timedelta(seconds=seconds):
+            _LOGGER.debug("Polling every %d s", seconds)
+            self.update_interval = timedelta(seconds=seconds)
+
     async def _async_update_data(self) -> BerbelState:
         try:
+            if not self.hood_present:
+                # Not advertising: don't try to connect, wait for the next advertisement.
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="not_reachable",
+                    translation_placeholders={"address": self.address},
+                )
             async with self.client.lock:
                 ble = self._ble_device()
                 if self.device_type is None:
@@ -141,9 +205,12 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
                         _LOGGER.debug("Could not read device type: %s", err)
                         self.device_type = ""
                 state = await self.client.read_state(ble)
+                if time.monotonic() >= self._active_until:
+                    # Plain poll: free the hood for the berbel app right away.
+                    self.client.release_after(POLL_RELEASE)
         except Exception as err:
             self._failures += 1
-            if self.data is not None and self._failures < 3:
+            if self.data is not None and self.hood_present and self._failures < MAX_POLL_FAILURES:
                 _LOGGER.debug("Update failed (%d), keeping last state: %s", self._failures, err)
                 return self.data
             raise UpdateFailed(
@@ -152,7 +219,7 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
                 translation_placeholders={"error": str(err)},
             ) from err
         self._failures = 0
-        self.hood_present = True
+        self._adapt_interval(state)
         return state
 
     async def _press_and_read(self, code: int, hold: float | None = None) -> BerbelState:
@@ -176,10 +243,10 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
                 translation_key="command_failed",
                 translation_placeholders={"error": str(err)},
             ) from err
+        self._active_until = time.monotonic() + ACTIVE_AFTER_COMMAND
         if state is not None:
+            self._adapt_interval(state)
             self.async_set_updated_data(state)
-
-    # ---- fan -------------------------------------------------------------
 
     # ---- primitives (caller holds the client lock) -----------------------
 
@@ -283,20 +350,32 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
     # ---- scenes ----------------------------------------------------------
 
     async def async_apply_scene(self, scene: HoodScene) -> None:
-        """Apply a scene in a safe order: lower, lights, fan, then raise."""
+        """Apply a scene in this order.
+
+        Lights that switch on, lower the hood, set the fan (on, change or off),
+        raise the hood, lights that switch off. So switching on goes lights,
+        lift down, fan; switching off goes fan, lift up, lights.
+        """
+        lights = [
+            (top, setting)
+            for top, setting in ((False, scene.down_light), (True, scene.ambient_light))
+            if setting is not None
+        ]
 
         async def run() -> BerbelState | None:
             state: BerbelState | None = None
+            for top, (on, raw_temp) in lights:
+                if on:
+                    state = await self._light(top, True, raw_temp)
             if scene.lift is True:
                 state = await self._lift(lower=True)
-            for top, setting in ((False, scene.down_light), (True, scene.ambient_light)):
-                if setting is not None:
-                    on, raw_temp = setting
-                    state = await self._light(top, on, raw_temp if on else None)
             if scene.fan is not None:
                 state = await self._fan_level(scene.fan)
             if scene.lift is False:
                 state = await self._lift(lower=False)
+            for top, (on, _raw_temp) in lights:
+                if not on:
+                    state = await self._light(top, False)
             return state
 
         await self._command(run)
@@ -328,5 +407,6 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
         await self.async_press(BTN_LOWER)
 
     async def async_shutdown(self) -> None:
+        self.async_clear_repair()
         await super().async_shutdown()
         await self.client.disconnect()
