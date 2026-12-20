@@ -8,22 +8,10 @@ from homeassistant.components.light import ATTR_COLOR_TEMP_KELVIN, ColorMode, Li
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .berbel_ble.const import KELVIN_COLD, KELVIN_WARM, TEMP_MAX
+from .berbel_ble.const import KELVIN_COLD, KELVIN_WARM
 from .coordinator import BerbelConfigEntry
 from .entity import BerbelEntity
-
-
-def raw_to_kelvin(raw: int) -> int:
-    return round(KELVIN_COLD - (KELVIN_COLD - KELVIN_WARM) * min(raw, TEMP_MAX) / TEMP_MAX)
-
-
-def kelvin_to_raw(kelvin: int) -> int:
-    kelvin = max(KELVIN_WARM, min(KELVIN_COLD, kelvin))
-    return round((KELVIN_COLD - kelvin) * TEMP_MAX / (KELVIN_COLD - KELVIN_WARM))
-
-
-# The coordinator serialises all Bluetooth traffic itself.
-PARALLEL_UPDATES = 0
+from .scene_model import kelvin_to_raw, raw_to_kelvin
 
 
 async def async_setup_entry(

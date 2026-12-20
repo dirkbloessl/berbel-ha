@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+from types import MappingProxyType
+
+from homeassistant.config_entries import ConfigSubentry
 from homeassistant.const import CONF_ADDRESS, Platform
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 import probatio as vol
 
-from .const import ATTR_CODE, DOMAIN, SERVICE_PRESS_BUTTON
+from .const import ATTR_CODE, CONF_SCENES_CREATED, DOMAIN, SERVICE_PRESS_BUTTON
 from .coordinator import BerbelConfigEntry, BerbelCoordinator
+from .scene_model import DEFAULT_SCENES, SUBENTRY_SCENE
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
@@ -18,6 +22,7 @@ PLATFORMS = [
     Platform.COVER,
     Platform.FAN,
     Platform.LIGHT,
+    Platform.SCENE,
     Platform.SENSOR,
 ]
 
@@ -59,6 +64,7 @@ def _coordinator_for_device(hass: HomeAssistant, device_id: str) -> BerbelCoordi
 
 async def async_setup_entry(hass: HomeAssistant, entry: BerbelConfigEntry) -> bool:
     """Set up a hood from a config entry."""
+    _async_create_default_scenes(hass, entry)
     coordinator = BerbelCoordinator(
         hass,
         entry,
@@ -69,6 +75,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: BerbelConfigEntry) -> bo
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
+
+
+@callback
+def _async_create_default_scenes(hass: HomeAssistant, entry: BerbelConfigEntry) -> None:
+    """Add the default scenes once; afterwards they belong to the user."""
+    if entry.data.get(CONF_SCENES_CREATED):
+        return
+    for title, data in DEFAULT_SCENES.items():
+        hass.config_entries.async_add_subentry(
+            entry,
+            ConfigSubentry(
+                data=MappingProxyType(data),
+                subentry_type=SUBENTRY_SCENE,
+                title=title,
+                unique_id=None,
+            ),
+        )
+    hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_SCENES_CREATED: True})
 
 
 async def _async_reload(hass: HomeAssistant, entry: BerbelConfigEntry) -> None:

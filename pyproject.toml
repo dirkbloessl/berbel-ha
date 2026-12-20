@@ -4,7 +4,7 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ASYNC", "PL", "TID"]
-ignore = ["PLR2004", "PLR0913", "PLR0911", "PLR0912", "RUF012"]
+ignore = ["PLR2004", "PLR0913", "PLR0917", "PLR0911", "PLR0912", "RUF012"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["custom_components.berbel"]
