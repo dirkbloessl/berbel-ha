@@ -30,6 +30,7 @@ from .berbel_ble.const import (
     BTN_POSTRUN,
     BTN_RAISE,
     DIM_ATTEMPTS,
+    DIM_FLOOR,
     DIM_MIN_HOLD,
     DIM_RATE,
     DIM_START,
@@ -81,6 +82,8 @@ def _next_dim_direction(before: int, after: int | None) -> bool | None:
         return after < before  # it alternates
     if before >= 255 - DIM_TOLERANCE:
         return False  # was already at the top: it went up
+    if before <= DIM_FLOOR + DIM_TOLERANCE:
+        return True  # was already at the bottom: it went down
     return None
 
 
@@ -416,7 +419,7 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
 
     async def async_set_light_brightness(self, top: bool, brightness: int) -> None:
         """Dim a light to ``brightness`` (1-255); switches it on if needed."""
-        await self._command(lambda: self._dim(top, max(1, min(255, brightness))))
+        await self._command(lambda: self._dim(top, max(DIM_FLOOR, min(255, brightness))))
 
     async def async_set_light_temp(self, top: bool, value: int) -> None:
         """Set colour temperature 0 (cold) .. 250 (warm) via f006f007."""

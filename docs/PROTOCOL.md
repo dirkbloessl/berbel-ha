@@ -89,6 +89,7 @@ Behaviour to know:
   light was off switched it on (**hood**).
 - The effect (ambient) light key `0x06` dims the same way, with the same timing and alternating
   direction; its brightness is byte 5 (**hood**).
+- Both lights dim no lower than about 130 of 255: a 6.4 s hold from 255 stopped at 130 (**hood**).
 - The remote's "A" key and two other keys changed nothing the hood reports (**hood**).
 
 ## Status frame (`f006f005`)

@@ -94,7 +94,7 @@ class FakeHood:
             if self.bottom:
                 step = round(max(0.0, hold - 1.1) * 29)
                 self.brightness = max(
-                    10, min(255, self.brightness + (step if self.dim_up else -step))
+                    130, min(255, self.brightness + (step if self.dim_up else -step))
                 )
                 self.dim_up = not self.dim_up
             else:
@@ -105,7 +105,7 @@ class FakeHood:
             if self.top:
                 step = round(max(0.0, hold - 1.1) * 29)
                 self.top_brightness = max(
-                    10, min(255, self.top_brightness + (step if self.top_dim_up else -step))
+                    130, min(255, self.top_brightness + (step if self.top_dim_up else -step))
                 )
                 self.top_dim_up = not self.top_dim_up
             else:
@@ -425,7 +425,8 @@ def test_next_dim_direction() -> None:
     assert coord_mod._next_dim_direction(100, 150) is False
     assert coord_mod._next_dim_direction(150, 100) is True
     assert coord_mod._next_dim_direction(255, 255) is False
-    assert coord_mod._next_dim_direction(100, 100) is None
+    assert coord_mod._next_dim_direction(200, 200) is None
+    assert coord_mod._next_dim_direction(130, 130) is True
     assert coord_mod._next_dim_direction(100, 0) is None
 
 
@@ -433,8 +434,8 @@ async def test_dim_the_ambient_light() -> None:
     hood = FakeHood()
     hood.top, hood.top_brightness, hood.top_dim_up = False, 255, True
     coordinator = _dimmer(hood)
-    state = await coordinator._dim(True, 100)
+    state = await coordinator._dim(True, 160)
     assert state.light_top_on
-    assert abs(state.brightness_top - 100) <= 8
+    assert abs(state.brightness_top - 160) <= 8
     assert set(hood.presses) == {0x06}
     assert hood.brightness == 255  # the down light is untouched

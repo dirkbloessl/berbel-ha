@@ -160,7 +160,8 @@ integration does not try to connect and shows the entities as unavailable.
 - The lift has no stop command: open and close always run to the end position (about 18 seconds).
 - The hood ignores fan keys while it is raised, so starting the fan lowers it first.
 - The lights are dimmed the way the remote does it, by holding their key, so a brightness change
-  takes a few seconds and lands within a few percent of the target.
+  takes a few seconds and lands within a few percent of the target. The hood dims no lower than
+  about half brightness; a lower setting gives the lowest level.
 - Power, favourite and the other keys of the remote are not available, because their effect is not
   verified.
 - Fault messages are not shown yet, because no fault has been captured so far. The filter

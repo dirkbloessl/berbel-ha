@@ -40,6 +40,7 @@ DIM_START = 1.1  # seconds before dimming starts
 DIM_RATE = 29.0  # brightness steps (of 255) per second (30-31 short, 28.5 over 5 s)
 DIM_MIN_HOLD = 1.3  # never hold shorter, or the press switches the light
 DIM_TOLERANCE = 8  # close enough
+DIM_FLOOR = 130  # the hood dims no lower than about half (130 of 255)
 DIM_ATTEMPTS = 4
 GATT_TIMEOUT = 10.0  # seconds for a single read or write
 
