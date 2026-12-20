@@ -1,0 +1,111 @@
+"""Entity behaviour: services map to the right coordinator calls."""
+
+from unittest.mock import AsyncMock, patch
+
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import device_registry as dr
+import pytest
+
+from custom_components.berbel.berbel_ble.models import BerbelState
+from custom_components.berbel.const import DOMAIN
+from custom_components.berbel.scene_model import kelvin_to_raw
+
+from .test_init import setup_hood
+
+FAN = "fan.berbel_hood_fan"
+DOWN = "light.berbel_hood_down_light"
+AMBIENT = "light.berbel_hood_ambient_light"
+LIFT = "cover.berbel_hood_lift"
+
+
+async def call(hass: HomeAssistant, domain: str, service: str, entity: str, **data) -> None:
+    await hass.services.async_call(domain, service, {"entity_id": entity, **data}, blocking=True)
+
+
+async def test_fan_services(hass: HomeAssistant, mock_hood: AsyncMock) -> None:
+    entry = await setup_hood(hass)
+    coordinator = entry.runtime_data
+    with (
+        patch.object(coordinator, "async_set_fan_level", AsyncMock()) as level,
+        patch.object(coordinator, "async_start_after_run", AsyncMock()) as after_run,
+    ):
+        await call(hass, "fan", "turn_on", FAN)
+        level.assert_awaited_with(2)
+        await call(hass, "fan", "turn_on", FAN, percentage=100)
+        level.assert_awaited_with(4)
+        await call(hass, "fan", "set_percentage", FAN, percentage=0)
+        level.assert_awaited_with(0)
+        await call(hass, "fan", "turn_off", FAN)
+        level.assert_awaited_with(0)
+        await call(hass, "fan", "turn_on", FAN, preset_mode="after_run")
+        await call(hass, "fan", "set_preset_mode", FAN, preset_mode="after_run")
+        assert after_run.await_count == 2
+
+
+async def test_fan_state(hass: HomeAssistant, mock_hood: AsyncMock) -> None:
+    entry = await setup_hood(hass)
+    entry.runtime_data.async_set_updated_data(BerbelState(fan_level=1, postrun_active=True))
+    await hass.async_block_till_done()
+    state = hass.states.get(FAN)
+    assert state.state == "on"
+    assert state.attributes["percentage"] == 25
+    assert state.attributes["preset_mode"] == "after_run"
+
+
+async def test_light_services(hass: HomeAssistant, mock_hood: AsyncMock) -> None:
+    entry = await setup_hood(hass)
+    coordinator = entry.runtime_data
+    with (
+        patch.object(coordinator, "async_set_light", AsyncMock()) as switch,
+        patch.object(coordinator, "async_set_light_temp", AsyncMock()) as temp,
+    ):
+        await call(hass, "light", "turn_on", DOWN)
+        temp.assert_awaited_with(False, kelvin_to_raw(3000))
+        switch.assert_awaited_with(False, True)
+        await call(hass, "light", "turn_on", AMBIENT, color_temp_kelvin=6500)
+        temp.assert_awaited_with(True, 0)
+        await call(hass, "light", "turn_off", AMBIENT)
+        switch.assert_awaited_with(True, False)
+
+        coordinator.async_set_updated_data(BerbelState(light_bottom_on=True, temp_bottom=0))
+        await hass.async_block_till_done()
+        temp.reset_mock()
+        switch.reset_mock()
+        await call(hass, "light", "turn_on", DOWN)  # already on: no default applied
+        temp.assert_not_awaited()
+        switch.assert_not_awaited()
+    assert hass.states.get(DOWN).attributes["color_temp_kelvin"] == 6500
+
+
+async def test_cover(hass: HomeAssistant, mock_hood: AsyncMock) -> None:
+    entry = await setup_hood(hass)
+    coordinator = entry.runtime_data
+    assert hass.states.get(LIFT).state == "closed"
+    coordinator.async_set_updated_data(BerbelState(position=40, moving_up=True))
+    await hass.async_block_till_done()
+    state = hass.states.get(LIFT)
+    assert state.state == "opening"
+    assert state.attributes["current_position"] == 60
+    with (
+        patch.object(coordinator, "async_raise", AsyncMock()) as up,
+        patch.object(coordinator, "async_lower", AsyncMock()) as down,
+    ):
+        await call(hass, "cover", "open_cover", LIFT)
+        await call(hass, "cover", "close_cover", LIFT)
+    up.assert_awaited_once()
+    down.assert_awaited_once()
+
+
+async def test_press_button_service(hass: HomeAssistant, mock_hood: AsyncMock) -> None:
+    entry = await setup_hood(hass)
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    with patch.object(entry.runtime_data, "async_press", AsyncMock()) as press:
+        await hass.services.async_call(
+            DOMAIN, "press_button", {"device_id": device.id, "code": 3}, blocking=True
+        )
+    press.assert_awaited_once_with(3)
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN, "press_button", {"device_id": "nope", "code": 3}, blocking=True
+        )
