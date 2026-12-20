@@ -127,6 +127,4 @@ dmypy.json
 *.db-shm
 *.db-wal
 
-# Test files
-test_*
 tests/__pycache__/ 
