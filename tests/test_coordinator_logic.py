@@ -10,7 +10,8 @@ import pytest
 
 from custom_components.berbel import coordinator as coord_mod
 from custom_components.berbel.berbel_ble.models import BerbelState
-from custom_components.berbel.light import kelvin_to_raw, raw_to_kelvin
+from custom_components.berbel.scene_model import DEFAULT_SCENES, HoodScene
+from custom_components.berbel.scene_model import kelvin_to_raw, raw_to_kelvin
 
 
 class FakeHood:
@@ -19,6 +20,7 @@ class FakeHood:
     def __init__(self, raised: bool = True, full_state: bool = True) -> None:
         self.raised = raised
         self.moving_ticks = 0
+        self.moving_up = False
         self.fan = 0
         self.postrun = False
         self.top = False
@@ -45,12 +47,12 @@ class FakeHood:
         if self.postrun:
             frame[5] |= 0x90
         if self.moving_ticks:
-            frame[6] |= 0x01
+            frame[4 if self.moving_up else 6] |= 0x01
         return bytes(frame)
 
     def state_frame(self) -> bytes:
         state = bytearray(31)
-        state[0] = 4 if self.moving_ticks else 1
+        state[0] = (3 if self.moving_up else 4) if self.moving_ticks else 1
         if self.moving_ticks:
             state[1] = 0x30
         elif not self.raised:
@@ -65,7 +67,7 @@ class FakeHood:
         if self.moving_ticks:
             self.moving_ticks -= 1
             if not self.moving_ticks:
-                self.raised = False
+                self.raised = self.moving_up
         return BerbelState.from_frames(
             self.status_frame(),
             self.state_frame() if self.full_state else b"",
@@ -84,8 +86,10 @@ class FakeHood:
                 self.fan, self.postrun = 0, False
             else:
                 self.fan, self.postrun = 1, True
-        elif code == 0x0D and self.raised:
-            self.moving_ticks = 3
+        elif code == 0x0D and self.raised and not self.moving_ticks:
+            self.moving_ticks, self.moving_up = 3, False
+        elif code == 0x09 and not self.raised and not self.moving_ticks:
+            self.moving_ticks, self.moving_up = 3, True
         elif code == 0x06:
             self.top = not self.top
         elif code == 0x0A:
@@ -212,3 +216,52 @@ def test_option_defaults() -> None:
     )
     assert coordinator.fan_start_level == 4
     assert coordinator.light_kelvin(False) == 5000
+
+
+async def test_scene_cooking_from_raised_and_off() -> None:
+    hood = FakeHood(raised=True)
+    coordinator = make_coordinator(hood)
+    await coordinator.async_apply_scene(HoodScene.from_data(DEFAULT_SCENES["Cooking"]))
+    assert hood.presses[0] == 0x0D  # lowered before anything else
+    assert not hood.raised
+    assert hood.top and hood.bottom
+    assert hood.fan == 2
+    assert hood.settings[6] == hood.settings[7] == kelvin_to_raw(5000)
+
+
+async def test_scene_all_off_raises_last() -> None:
+    hood = FakeHood(raised=False)
+    hood.fan, hood.top, hood.bottom = 3, True, True
+    coordinator = make_coordinator(hood)
+    await coordinator.async_apply_scene(HoodScene.from_data(DEFAULT_SCENES["All off"]))
+    assert hood.presses[-1] == 0x09
+    assert hood.raised
+    assert hood.fan == 0
+    assert not hood.top
+    assert not hood.bottom
+    assert coordinator.data.position == 0
+
+
+async def test_scene_ambient_leaves_fan_and_lift_alone() -> None:
+    hood = FakeHood(raised=False)
+    hood.fan, hood.bottom = 2, True
+    coordinator = make_coordinator(hood)
+    await coordinator.async_apply_scene(HoodScene.from_data(DEFAULT_SCENES["Ambient"]))
+    assert hood.fan == 2
+    assert not hood.raised
+    assert hood.top
+    assert not hood.bottom
+    assert hood.settings[7] == 250
+    assert 0x0D not in hood.presses
+    assert 0x09 not in hood.presses
+
+
+async def test_lift_already_at_target_does_nothing() -> None:
+    hood = FakeHood(raised=False)
+    coordinator = make_coordinator(hood)
+    await coordinator.async_apply_scene(HoodScene(lift=True))
+    assert hood.presses == []
+
+
+def test_scene_from_data_keep_everything() -> None:
+    assert HoodScene.from_data({}) == HoodScene()

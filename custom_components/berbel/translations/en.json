@@ -133,6 +133,69 @@
         "3": "3",
         "4": "Power"
       }
+    },
+    "lift": {
+      "options": {
+        "keep": "Unchanged",
+        "down": "Down (working position)",
+        "up": "Up (home position)"
+      }
+    },
+    "fan": {
+      "options": {
+        "keep": "Unchanged",
+        "off": "Off",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "Power"
+      }
+    },
+    "light_mode": {
+      "options": {
+        "keep": "Unchanged",
+        "on": "On",
+        "off": "Off"
+      }
+    }
+  },
+  "config_subentries": {
+    "scene": {
+      "entry_type": "Scene",
+      "initiate_flow": {
+        "user": "Add scene"
+      },
+      "step": {
+        "user": {
+          "title": "Add scene",
+          "description": "Lift, fan and lights in one action. Order when applied: lower, lights, fan, raise.",
+          "data": {
+            "name": "Name",
+            "lift": "Hood",
+            "fan": "Fan",
+            "down_light": "Down light",
+            "down_light_kelvin": "Down light colour temperature",
+            "ambient_light": "Ambient light",
+            "ambient_light_kelvin": "Ambient light colour temperature"
+          }
+        },
+        "reconfigure": {
+          "title": "Edit scene",
+          "description": "Lift, fan and lights in one action. Order when applied: lower, lights, fan, raise.",
+          "data": {
+            "name": "Name",
+            "lift": "Hood",
+            "fan": "Fan",
+            "down_light": "Down light",
+            "down_light_kelvin": "Down light colour temperature",
+            "ambient_light": "Ambient light",
+            "ambient_light_kelvin": "Ambient light colour temperature"
+          }
+        }
+      },
+      "abort": {
+        "reconfigure_successful": "Scene saved."
+      }
     }
   }
 }

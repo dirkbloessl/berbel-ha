@@ -17,6 +17,7 @@ DEFAULT_FAN_START_LEVEL: Final = 2
 CONF_COOK_LIGHT_KELVIN: Final = "down_light_kelvin"
 CONF_EFFECT_LIGHT_KELVIN: Final = "ambient_light_kelvin"
 DEFAULT_LIGHT_KELVIN: Final = 3000
+CONF_SCENES_CREATED: Final = "scenes_created"
 
 # Starting the fan while the hood is raised is ignored by the hood, so the
 # integration lowers it first and retries the level until the status shows it.

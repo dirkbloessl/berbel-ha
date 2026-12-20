@@ -20,6 +20,12 @@ A Home Assistant integration for **berbel Skyline Edge** range hoods over Blueto
 - **Lift:** Raise and Lower buttons, a lift position sensor (0 % top, 100 % lowered) and a
   "moving" sensor.
 - **After-run:** a binary sensor.
+- **Scenes:** named combinations of lift, fan and both lights, each exposed as a `scene`
+  entity (ideal for KNX scenes). Managed under the hood's device page with **Add scene**;
+  six defaults are created on first setup (Cooking, Max cooking, Chill cooking, Ambient,
+  Light, All off). Order when applied: lower, lights, fan, then raise.
+- **Switch-on defaults** (Configure): fan level (default 2) and the colour temperature each
+  light switches on with (default 3000 K).
 - **Service** `berbel.press_button`: sends any raw remote key code.
 
 Everything is local. The hood accepts only one BLE connection at a time, so close the

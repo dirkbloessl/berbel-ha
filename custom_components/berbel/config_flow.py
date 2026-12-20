@@ -13,7 +13,9 @@ from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
+    ConfigSubentryFlow,
     OptionsFlow,
+    SubentryFlowResult,
 )
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import callback
@@ -25,6 +27,7 @@ from homeassistant.helpers.selector import (
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
+    TextSelector,
 )
 import probatio as vol
 
@@ -41,6 +44,19 @@ from .const import (
     DEFAULT_LIGHT_KELVIN,
     DOMAIN,
     SUPPORTED_NAME_PREFIXES,
+)
+from .scene_model import (
+    CONF_AMBIENT_LIGHT,
+    CONF_AMBIENT_LIGHT_KELVIN,
+    CONF_DOWN_LIGHT,
+    CONF_DOWN_LIGHT_KELVIN,
+    CONF_FAN,
+    CONF_LIFT,
+    FAN_OPTIONS,
+    KEEP,
+    LIFT_OPTIONS,
+    LIGHT_OPTIONS,
+    SUBENTRY_SCENE,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -193,6 +209,13 @@ class BerbelConfigFlow(ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry: ConfigEntry) -> BerbelOptionsFlow:
         return BerbelOptionsFlow()
 
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(
+        cls, config_entry: ConfigEntry
+    ) -> dict[str, type[ConfigSubentryFlow]]:
+        return {SUBENTRY_SCENE: SceneSubentryFlow}
+
 
 class BerbelOptionsFlow(OptionsFlow):
     """Defaults for switching on, and automatic lowering before the fan starts."""
@@ -239,3 +262,66 @@ class BerbelOptionsFlow(OptionsFlow):
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)
+
+
+def _kelvin_selector() -> NumberSelector:
+    return NumberSelector(
+        NumberSelectorConfig(
+            min=KELVIN_WARM,
+            max=KELVIN_COLD,
+            step=100,
+            unit_of_measurement="K",
+            mode=NumberSelectorMode.SLIDER,
+        )
+    )
+
+
+def _choice(options: list[str], key: str) -> SelectSelector:
+    return SelectSelector(
+        SelectSelectorConfig(options=options, translation_key=key, mode=SelectSelectorMode.DROPDOWN)
+    )
+
+
+SCENE_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_NAME): TextSelector(),
+        vol.Required(CONF_LIFT, default=KEEP): _choice(LIFT_OPTIONS, CONF_LIFT),
+        vol.Required(CONF_FAN, default=KEEP): _choice(FAN_OPTIONS, CONF_FAN),
+        vol.Required(CONF_DOWN_LIGHT, default=KEEP): _choice(LIGHT_OPTIONS, "light_mode"),
+        vol.Required(CONF_DOWN_LIGHT_KELVIN, default=DEFAULT_LIGHT_KELVIN): _kelvin_selector(),
+        vol.Required(CONF_AMBIENT_LIGHT, default=KEEP): _choice(LIGHT_OPTIONS, "light_mode"),
+        vol.Required(CONF_AMBIENT_LIGHT_KELVIN, default=DEFAULT_LIGHT_KELVIN): _kelvin_selector(),
+    }
+)
+
+
+def _split(user_input: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    data = dict(user_input)
+    title = str(data.pop(CONF_NAME)).strip()
+    for key in (CONF_DOWN_LIGHT_KELVIN, CONF_AMBIENT_LIGHT_KELVIN):
+        data[key] = int(data[key])
+    return title, data
+
+
+class SceneSubentryFlow(ConfigSubentryFlow):
+    """Add or edit a hood scene."""
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        if user_input is not None:
+            title, data = _split(user_input)
+            return self.async_create_entry(title=title, data=data)
+        return self.async_show_form(step_id="user", data_schema=SCENE_SCHEMA)
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        subentry = self._get_reconfigure_subentry()
+        if user_input is not None:
+            title, data = _split(user_input)
+            return self.async_update_and_abort(self._get_entry(), subentry, title=title, data=data)
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                SCENE_SCHEMA, {**subentry.data, CONF_NAME: subentry.title}
+            ),
+        )

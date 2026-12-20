@@ -41,6 +41,7 @@ from .const import (
     STATE_SETTLE,
     UPDATE_INTERVAL,
 )
+from .scene_model import HoodScene
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -135,83 +136,123 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
 
     # ---- fan -------------------------------------------------------------
 
-    async def async_set_fan_level(self, level: int) -> None:
-        """Set 0 (off) .. 4 (power). Lowers the hood first when starting from off."""
-        if not 0 <= level <= 4:
-            raise ValueError("fan level must be 0-4")
+    # ---- primitives (caller holds the client lock) -----------------------
 
-        async def run() -> BerbelState:
-            ble = self._ble_device()
-            current = await self.client.read_state(ble)
-            if level == current.fan_level and not (level and current.postrun_active):
-                return current
-            if level == 0:
-                # First press of 0x0C drops to level 1 with postrun, the second
-                # stops the fan. Press until the hood reports it off.
-                state = current
-                for _ in range(3):
-                    state = await self._press_and_read(BTN_POSTRUN)
-                    if state.fan_level == 0:
-                        break
-                return state
-
-            code = FAN_LEVEL_BUTTONS[level]
-            if current.fan_level == 0 and self.auto_lower and current.lowered is not True:
-                # The hood acknowledges but ignores fan keys while raised.
-                _LOGGER.info("Lowering hood before starting the fan")
-                if not current.moving:
-                    await self.client.press(ble, BTN_LOWER)
-                await self._wait_lowered(ble)
-
-            state = await self._press_and_read(code)
-            deadline = time.monotonic() + FAN_START_TIMEOUT
-            while state.fan_level != level and time.monotonic() < deadline:
-                await asyncio.sleep(FAN_RETRY_INTERVAL)
-                state = await self.client.read_state(ble)
-                if state.fan_level == level or state.moving:
-                    continue
-                state = await self._press_and_read(code)
-            if state.fan_level != level:
-                _LOGGER.warning("Fan reports level %d, wanted %d", state.fan_level, level)
+    async def _fan_level(self, level: int) -> BerbelState:
+        ble = self._ble_device()
+        current = await self.client.read_state(ble)
+        if level == current.fan_level and not (level and current.postrun_active):
+            return current
+        if level == 0:
+            # First press of 0x0C drops to level 1 with postrun, the second
+            # stops the fan. Press until the hood reports it off.
+            state = current
+            for _ in range(3):
+                state = await self._press_and_read(BTN_POSTRUN)
+                if state.fan_level == 0:
+                    break
             return state
 
-        await self._command(run)
+        code = FAN_LEVEL_BUTTONS[level]
+        if current.fan_level == 0 and self.auto_lower and current.lowered is not True:
+            # The hood acknowledges but ignores fan keys while raised.
+            _LOGGER.debug("Lowering hood before starting the fan")
+            await self._lift(lower=True, current=current)
 
-    async def _wait_lowered(self, ble) -> BerbelState:
+        state = await self._press_and_read(code)
+        deadline = time.monotonic() + FAN_START_TIMEOUT
+        while state.fan_level != level and time.monotonic() < deadline:
+            await asyncio.sleep(FAN_RETRY_INTERVAL)
+            state = await self.client.read_state(ble)
+            if state.fan_level == level or state.moving:
+                continue
+            state = await self._press_and_read(code)
+        if state.fan_level != level:
+            _LOGGER.warning("Fan reports level %d, wanted %d", state.fan_level, level)
+        return state
+
+    async def _lift(self, lower: bool, current: BerbelState | None = None) -> BerbelState:
+        """Drive the lift to an end position and wait until it stops there."""
+        ble = self._ble_device()
+        if current is None:
+            current = await self.client.read_state(ble)
+        at_target = current.lowered if lower else current.position == 0
+        if at_target and not current.moving:
+            return current
+        moving_right_way = current.moving_down if lower else current.moving_up
+        if not moving_right_way:
+            await self.client.press(ble, BTN_LOWER if lower else BTN_RAISE)
         deadline = time.monotonic() + LOWER_TIMEOUT
         while True:
             await asyncio.sleep(FAN_RETRY_INTERVAL)
             state = await self.client.read_state(ble)
-            if (state.lowered or state.lowered is None) and not state.moving:
+            done = (state.lowered if lower else state.position == 0) or state.position is None
+            if done and not state.moving:
                 return state
             if time.monotonic() > deadline:
-                _LOGGER.warning("Hood not reported lowered after %.0fs", LOWER_TIMEOUT)
+                _LOGGER.warning("Lift did not reach its end position in %.0fs", LOWER_TIMEOUT)
                 return state
+
+    async def _light(self, top: bool, on: bool, raw_temp: int | None = None) -> BerbelState:
+        ble = self._ble_device()
+        if raw_temp is not None:
+            await self.client.write_setting(
+                ble,
+                SETTINGS_EFFECT_TEMP if top else SETTINGS_COOK_TEMP,
+                max(0, min(TEMP_MAX, raw_temp)),
+            )
+        current = await self.client.read_state(ble)
+        if (current.light_top_on if top else current.light_bottom_on) == on:
+            return current
+        return await self._press_and_read(BTN_EFFECT_LIGHT if top else BTN_COOK_LIGHT)
+
+    # ---- fan ---------------------------------------------------------------
+
+    async def async_set_fan_level(self, level: int) -> None:
+        """Set 0 (off) .. 4 (power). Lowers the hood first when starting from off."""
+        if not 0 <= level <= 4:
+            raise ValueError("fan level must be 0-4")
+        await self._command(lambda: self._fan_level(level))
 
     # ---- lights ----------------------------------------------------------
 
     async def async_set_light(self, top: bool, on: bool) -> None:
         """Toggle the effect (top) or cooktop (bottom) light if it differs."""
-
-        async def run() -> BerbelState:
-            current = await self.client.read_state(self._ble_device())
-            if (current.light_top_on if top else current.light_bottom_on) == on:
-                return current
-            return await self._press_and_read(BTN_EFFECT_LIGHT if top else BTN_COOK_LIGHT)
-
-        await self._command(run)
+        await self._command(lambda: self._light(top, on))
 
     async def async_set_light_temp(self, top: bool, value: int) -> None:
         """Set colour temperature 0 (cold) .. 250 (warm) via f006f007."""
-        value = max(0, min(TEMP_MAX, value))
 
         async def run() -> BerbelState:
             ble = self._ble_device()
             await self.client.write_setting(
-                ble, SETTINGS_EFFECT_TEMP if top else SETTINGS_COOK_TEMP, value
+                ble,
+                SETTINGS_EFFECT_TEMP if top else SETTINGS_COOK_TEMP,
+                max(0, min(TEMP_MAX, value)),
             )
             await asyncio.sleep(0.3)
             return await self.client.read_state(ble)
+
+        await self._command(run)
+
+    # ---- scenes ----------------------------------------------------------
+
+    async def async_apply_scene(self, scene: HoodScene) -> None:
+        """Apply a scene in a safe order: lower, lights, fan, then raise."""
+
+        async def run() -> BerbelState | None:
+            state: BerbelState | None = None
+            if scene.lift is True:
+                state = await self._lift(lower=True)
+            for top, setting in ((False, scene.down_light), (True, scene.ambient_light)):
+                if setting is not None:
+                    on, raw_temp = setting
+                    state = await self._light(top, on, raw_temp if on else None)
+            if scene.fan is not None:
+                state = await self._fan_level(scene.fan)
+            if scene.lift is False:
+                state = await self._lift(lower=False)
+            return state
 
         await self._command(run)
 

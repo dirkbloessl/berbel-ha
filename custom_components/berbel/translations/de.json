@@ -133,6 +133,69 @@
         "3": "3",
         "4": "Power"
       }
+    },
+    "lift": {
+      "options": {
+        "keep": "Unverändert",
+        "down": "Unten (Arbeitsposition)",
+        "up": "Oben (Ruheposition)"
+      }
+    },
+    "fan": {
+      "options": {
+        "keep": "Unverändert",
+        "off": "Aus",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "Power"
+      }
+    },
+    "light_mode": {
+      "options": {
+        "keep": "Unverändert",
+        "on": "An",
+        "off": "Aus"
+      }
+    }
+  },
+  "config_subentries": {
+    "scene": {
+      "entry_type": "Szene",
+      "initiate_flow": {
+        "user": "Szene hinzufügen"
+      },
+      "step": {
+        "user": {
+          "title": "Szene hinzufügen",
+          "description": "Lift, Lüfter und Licht mit einer Aktion. Reihenfolge: absenken, Licht, Lüfter, hochfahren.",
+          "data": {
+            "name": "Name",
+            "lift": "Haube",
+            "fan": "Lüfter",
+            "down_light": "Downlights",
+            "down_light_kelvin": "Farbtemperatur Downlights",
+            "ambient_light": "Ambientelicht",
+            "ambient_light_kelvin": "Farbtemperatur Ambientelicht"
+          }
+        },
+        "reconfigure": {
+          "title": "Szene bearbeiten",
+          "description": "Lift, Lüfter und Licht mit einer Aktion. Reihenfolge: absenken, Licht, Lüfter, hochfahren.",
+          "data": {
+            "name": "Name",
+            "lift": "Haube",
+            "fan": "Lüfter",
+            "down_light": "Downlights",
+            "down_light_kelvin": "Farbtemperatur Downlights",
+            "ambient_light": "Ambientelicht",
+            "ambient_light_kelvin": "Farbtemperatur Ambientelicht"
+          }
+        }
+      },
+      "abort": {
+        "reconfigure_successful": "Szene gespeichert."
+      }
     }
   }
 }
