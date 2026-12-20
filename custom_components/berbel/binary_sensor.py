@@ -25,7 +25,6 @@ async def async_setup_entry(
 
 class BerbelPostrun(BerbelEntity, BinarySensorEntity):
     _attr_device_class = BinarySensorDeviceClass.RUNNING
-    _attr_icon = "mdi:fan-clock"
 
     @property
     def is_on(self) -> bool | None:

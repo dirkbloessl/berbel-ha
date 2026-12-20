@@ -99,7 +99,7 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
     @callback
     def _async_unavailable(self, _info: BluetoothServiceInfoBleak) -> None:
         if self.hood_present:
-            _LOGGER.debug("Hood stopped advertising")
+            _LOGGER.info("berbel hood is not advertising any more, marking it unavailable")
             self.hood_present = False
             self.async_update_listeners()
 
@@ -108,7 +108,7 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
         self, _info: BluetoothServiceInfoBleak, _change: BluetoothChange
     ) -> None:
         if not self.hood_present:
-            _LOGGER.debug("Hood is advertising again")
+            _LOGGER.info("berbel hood is advertising again")
             self.hood_present = True
             self.hass.async_create_task(self.async_request_refresh())
 

@@ -67,7 +67,7 @@
     },
     "binary_sensor": {
       "postrun": {
-        "name": "Postrun"
+        "name": "After-run"
       },
       "moving": {
         "name": "Lift moving"
