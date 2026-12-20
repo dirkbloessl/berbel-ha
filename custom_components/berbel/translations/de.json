@@ -3,23 +3,33 @@
     "step": {
       "confirm": {
         "title": "berbel Haube hinzufügen",
-        "description": "Die berbel Haube **{name}** ({address}) hinzufügen?"
+        "description": "Die berbel Haube **{name}** hinzufügen? Schließe zuerst die berbel App: die Haube erlaubt nur eine Bluetooth-Verbindung gleichzeitig."
       },
       "user": {
         "title": "berbel Haube hinzufügen",
-        "description": "Wähle deine Haube aus den gefundenen Bluetooth-Geräten.",
+        "description": "Wähle deine Haube aus den berbel Hauben in Bluetooth-Reichweite.",
         "data": {
-          "address": "Gerät"
+          "address": "Haube"
+        }
+      },
+      "reconfigure": {
+        "title": "berbel Haube ändern",
+        "description": "Wähle die Haube, die dieser Eintrag steuern soll.",
+        "data": {
+          "address": "Haube"
         }
       }
     },
+    "error": {
+      "cannot_connect": "Verbindung fehlgeschlagen. Haube eingeschaltet, in Reichweite und berbel App getrennt?"
+    },
     "abort": {
-      "already_configured": "Gerät ist bereits eingerichtet",
-      "cannot_connect": "Verbindung fehlgeschlagen. Haube eingeschaltet, in Reichweite und berbel App getrennt?",
-      "no_devices_found": "Keine berbel Haube per Bluetooth gefunden.",
-      "not_supported": "Gerät wird nicht unterstützt",
-      "discovery_error": "Fehler bei der Geräteerkennung"
-    }
+      "already_configured": "Diese Haube ist bereits eingerichtet.",
+      "no_devices_found": "Keine berbel Haube in Bluetooth-Reichweite gefunden.",
+      "not_supported": "Dieses Gerät ist keine unterstützte berbel Haube.",
+      "reconfigure_successful": "Die Haube wurde geändert."
+    },
+    "flow_title": "{name}"
   },
   "options": {
     "step": {

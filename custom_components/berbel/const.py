@@ -7,7 +7,8 @@ from typing import Final
 DOMAIN: Final = "berbel"
 MANUFACTURER: Final = "berbel"
 UPDATE_INTERVAL: Final = 30  # seconds
-SUPPORTED_MODELS: Final = ["SKE", "BERBEL"]
+BERBEL_MANUFACTURER_ID: Final = 0x900C  # advertisement manufacturer data, as the berbel app filters
+SUPPORTED_NAME_PREFIXES: Final = ("SKE", "BERBEL")
 
 CONF_AUTO_LOWER: Final = "auto_lower"
 DEFAULT_AUTO_LOWER: Final = True

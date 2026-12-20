@@ -3,23 +3,33 @@
     "step": {
       "confirm": {
         "title": "Add berbel hood",
-        "description": "Add the berbel hood **{name}** ({address})?"
+        "description": "Add the berbel hood **{name}**? Close the berbel app first: the hood accepts one Bluetooth connection at a time."
       },
       "user": {
         "title": "Add berbel hood",
-        "description": "Pick your hood from the discovered Bluetooth devices.",
+        "description": "Pick your hood from the berbel hoods in Bluetooth range.",
         "data": {
-          "address": "Device"
+          "address": "Hood"
+        }
+      },
+      "reconfigure": {
+        "title": "Change berbel hood",
+        "description": "Pick the hood this entry should control.",
+        "data": {
+          "address": "Hood"
         }
       }
     },
+    "error": {
+      "cannot_connect": "Could not connect. Make sure the hood is powered, in range, and that the berbel app is not connected to it."
+    },
     "abort": {
-      "already_configured": "Device is already configured",
-      "cannot_connect": "Could not connect. Make sure the hood is powered, in range, and that the berbel app is not connected to it.",
-      "no_devices_found": "No berbel hood found over Bluetooth.",
-      "not_supported": "Device not supported",
-      "discovery_error": "Discovery error"
-    }
+      "already_configured": "This hood is already configured.",
+      "no_devices_found": "No berbel hood found in Bluetooth range.",
+      "not_supported": "This device is not a supported berbel hood.",
+      "reconfigure_successful": "The hood was changed."
+    },
+    "flow_title": "{name}"
   },
   "options": {
     "step": {
