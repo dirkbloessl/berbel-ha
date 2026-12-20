@@ -1,0 +1,200 @@
+"""Coordinator command logic against a simulated hood (no Bluetooth needed)."""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+import pytest
+
+from custom_components.berbel import coordinator as coord_mod
+from custom_components.berbel.berbel_ble.models import BerbelState
+from custom_components.berbel.light import kelvin_to_raw, raw_to_kelvin
+
+
+class FakeHood:
+    """Behaves like a Skyline Edge Base as far as the integration can see."""
+
+    def __init__(self, raised: bool = True, full_state: bool = True) -> None:
+        self.raised = raised
+        self.moving_ticks = 0
+        self.fan = 0
+        self.postrun = False
+        self.top = False
+        self.bottom = False
+        self.presses: list[int] = []
+        self.full_state = full_state
+        self.settings = bytearray(25)
+        self.lock = asyncio.Lock()
+
+    def status_frame(self) -> bytes:
+        frame = bytearray(13)
+        if self.fan == 1:
+            frame[0] |= 0x10
+        if self.fan == 2:
+            frame[1] |= 0x01
+        if self.fan == 3:
+            frame[1] |= 0x10
+        if self.fan == 4:
+            frame[2] |= 0x09
+        if self.top:
+            frame[2] |= 0x10
+        if self.bottom:
+            frame[4] |= 0x10
+        if self.postrun:
+            frame[5] |= 0x90
+        if self.moving_ticks:
+            frame[6] |= 0x01
+        return bytes(frame)
+
+    def state_frame(self) -> bytes:
+        state = bytearray(31)
+        state[0] = 4 if self.moving_ticks else 1
+        if self.moving_ticks:
+            state[1] = 0x30
+        elif not self.raised:
+            state[1] = 0x56
+        state[4] = 0xFF if self.bottom else 0
+        state[5] = 0xFF if self.top else 0
+        state[16] = self.fan
+        state[17] = 1 if self.postrun else 0
+        return bytes(state)
+
+    async def read_state(self, _ble: Any) -> BerbelState:
+        if self.moving_ticks:
+            self.moving_ticks -= 1
+            if not self.moving_ticks:
+                self.raised = False
+        return BerbelState.from_frames(
+            self.status_frame(),
+            self.state_frame() if self.full_state else b"",
+            bytes(self.settings),
+        )
+
+    async def write_setting(self, _ble: Any, index: int, value: int) -> None:
+        self.settings[index] = value
+
+    async def press(self, _ble: Any, code: int, hold: float = 0) -> None:
+        self.presses.append(code)
+        if code in (2, 3, 4, 5) and not self.raised and not self.moving_ticks:
+            self.fan, self.postrun = code - 1, False
+        elif code == 0x0C and self.fan:
+            if self.postrun:
+                self.fan, self.postrun = 0, False
+            else:
+                self.fan, self.postrun = 1, True
+        elif code == 0x0D and self.raised:
+            self.moving_ticks = 3
+        elif code == 0x06:
+            self.top = not self.top
+        elif code == 0x0A:
+            self.bottom = not self.bottom
+
+
+@pytest.fixture(autouse=True)
+def fast_timing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(coord_mod, "FAN_RETRY_INTERVAL", 0.0)
+    monkeypatch.setattr(coord_mod, "STATE_SETTLE", 0.0)
+    monkeypatch.setattr(coord_mod, "FAN_START_TIMEOUT", 0.2)
+    monkeypatch.setattr(coord_mod, "LOWER_TIMEOUT", 0.2)
+
+
+def make_coordinator(hood: FakeHood, auto_lower: bool = True) -> coord_mod.BerbelCoordinator:
+    coordinator = coord_mod.BerbelCoordinator.__new__(coord_mod.BerbelCoordinator)
+    coordinator.auto_lower = auto_lower
+    coordinator.client = hood  # type: ignore[assignment]
+    coordinator.data = None  # type: ignore[assignment]
+    coordinator._ble_device = lambda: object()  # type: ignore[method-assign]
+    coordinator.async_set_updated_data = lambda s: setattr(coordinator, "data", s)  # type: ignore[method-assign]
+    return coordinator
+
+
+async def test_fan_start_lowers_raised_hood_first() -> None:
+    hood = FakeHood(raised=True)
+    coordinator = make_coordinator(hood)
+    await coordinator.async_set_fan_level(2)
+    assert hood.presses == [0x0D, 0x03]
+    assert coordinator.data.fan_level == 2
+    assert coordinator.data.lowered
+
+
+async def test_fan_level_change_while_running() -> None:
+    hood = FakeHood(raised=False)
+    hood.fan = 1
+    coordinator = make_coordinator(hood)
+    await coordinator.async_set_fan_level(4)
+    assert hood.presses == [0x05]
+    assert coordinator.data.fan_level == 4
+
+
+async def test_fan_off_presses_until_stopped() -> None:
+    hood = FakeHood(raised=False)
+    hood.fan = 4
+    coordinator = make_coordinator(hood)
+    await coordinator.async_set_fan_level(0)
+    assert hood.presses == [0x0C, 0x0C]
+    assert coordinator.data.fan_level == 0
+
+
+async def test_fan_off_when_already_off_sends_nothing() -> None:
+    hood = FakeHood(raised=False)
+    coordinator = make_coordinator(hood)
+    await coordinator.async_set_fan_level(0)
+    assert hood.presses == []
+
+
+async def test_same_level_during_after_run_cancels_it() -> None:
+    hood = FakeHood(raised=False)
+    hood.fan, hood.postrun = 1, True
+    coordinator = make_coordinator(hood)
+    await coordinator.async_set_fan_level(1)
+    assert hood.presses == [0x02]
+    assert not hood.postrun
+
+
+async def test_auto_lower_disabled() -> None:
+    hood = FakeHood(raised=True)
+    coordinator = make_coordinator(hood, auto_lower=False)
+    await coordinator.async_set_fan_level(1)
+    assert 0x0D not in hood.presses
+    assert coordinator.data.fan_level == 0
+
+
+async def test_fallback_to_status_frame_without_full_state() -> None:
+    hood = FakeHood(raised=True, full_state=False)
+    coordinator = make_coordinator(hood)
+    await coordinator.async_set_fan_level(3)
+    assert coordinator.data.fan_level == 3
+
+
+async def test_lights_toggle_only_when_needed() -> None:
+    hood = FakeHood()
+    coordinator = make_coordinator(hood)
+    await coordinator.async_set_light(True, True)
+    await coordinator.async_set_light(True, True)
+    await coordinator.async_set_light(False, False)
+    assert hood.presses == [0x06]
+    assert hood.top
+
+
+async def test_colour_temperature_writes_settings_byte() -> None:
+    hood = FakeHood()
+    coordinator = make_coordinator(hood)
+    await coordinator.async_set_light_temp(True, 300)
+    await coordinator.async_set_light_temp(False, 100)
+    assert hood.settings[7] == 250
+    assert hood.settings[6] == 100
+    assert coordinator.data.temp_top == 250
+    assert coordinator.data.temp_bottom == 100
+
+
+def test_kelvin_conversion() -> None:
+    assert raw_to_kelvin(0) == 6500
+    assert raw_to_kelvin(250) == 2700
+    assert kelvin_to_raw(2700) == 250
+    assert kelvin_to_raw(6500) == 0
+    assert kelvin_to_raw(10000) == 0
+
+
+def test_sync_frame_is_ignored() -> None:
+    assert BerbelState.from_frames(b"\x11" * 13).fan_level == 0

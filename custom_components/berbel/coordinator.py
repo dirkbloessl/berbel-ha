@@ -1,10 +1,11 @@
 """Data update coordinator for the berbel integration."""
+
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 import logging
 import time
-from datetime import timedelta
 
 from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant
@@ -65,11 +66,11 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
                     try:
                         self.device_type = await self.client.read_device_type(ble)
                         _LOGGER.info("berbel hood %s is a %s", self.address, self.device_type)
-                    except Exception as err:  # noqa: BLE001
+                    except Exception as err:
                         _LOGGER.debug("Could not read device type: %s", err)
                         self.device_type = ""
                 state = await self.client.read_state(ble)
-        except Exception as err:  # noqa: BLE001
+        except Exception as err:
             self._failures += 1
             if self.data is not None and self._failures < 3:
                 _LOGGER.debug("Update failed (%d), keeping last state: %s", self._failures, err)
@@ -90,7 +91,7 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
                 state = await func()
         except HomeAssistantError:
             raise
-        except Exception as err:  # noqa: BLE001
+        except Exception as err:
             raise HomeAssistantError(f"berbel command failed: {err}") from err
         if state is not None:
             self.async_set_updated_data(state)

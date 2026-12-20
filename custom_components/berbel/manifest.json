@@ -1,19 +1,6 @@
 {
   "domain": "berbel",
   "name": "berbel hood (BLE)",
-  "version": "0.3.0",
-  "documentation": "https://github.com/dirkbloessl/berbel-ha",
-  "issue_tracker": "https://github.com/dirkbloessl/berbel-ha/issues",
-  "codeowners": [
-    "@dirkbloessl"
-  ],
-  "config_flow": true,
-  "dependencies": [
-    "bluetooth"
-  ],
-  "requirements": [
-    "bleak-retry-connector>=3.0.0"
-  ],
   "bluetooth": [
     {
       "local_name": "SKE*"
@@ -22,6 +9,19 @@
       "local_name": "BERBEL*"
     }
   ],
+  "codeowners": [
+    "@dirkbloessl"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "bluetooth"
+  ],
+  "documentation": "https://github.com/dirkbloessl/berbel-ha",
+  "integration_type": "device",
   "iot_class": "local_push",
-  "integration_type": "device"
+  "issue_tracker": "https://github.com/dirkbloessl/berbel-ha/issues",
+  "requirements": [
+    "bleak-retry-connector>=3.0.0"
+  ],
+  "version": "0.3.0"
 }
