@@ -1,125 +1,54 @@
-"""The Berbel integration."""
+"""The berbel hood integration (BLE, button-code based)."""
 from __future__ import annotations
 
-import logging
-from typing import Any
-
 import voluptuous as vol
-from bleak.backends.device import BLEDevice
-from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS, Platform
 from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 
-from .coordinator import BerbelDataUpdateCoordinator
-from .const import DOMAIN
+from .const import CONF_AUTO_LOWER, DEFAULT_AUTO_LOWER, DOMAIN
+from .coordinator import BerbelCoordinator
 
-_LOGGER = logging.getLogger(__name__)
+PLATFORMS = [Platform.FAN, Platform.LIGHT, Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SENSOR]
 
-PLATFORMS: list[Platform] = [Platform.FAN, Platform.LIGHT, Platform.BINARY_SENSOR]
-
-# Service schemas
-SERVICE_SET_IMMEDIATE_REFRESH_SCHEMA = vol.Schema({
-    vol.Required("enabled"): cv.boolean,
-})
+SERVICE_PRESS = "press_button"
+PRESS_SCHEMA = vol.Schema({vol.Required("code"): vol.All(vol.Coerce(int), vol.Range(min=1, max=0xFF))})
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up Berbel from a config entry."""
-    address = entry.data[CONF_ADDRESS]
-    
-    # Get the Bluetooth device
-    ble_device = bluetooth.async_ble_device_from_address(hass, address.upper(), True)
-    if not ble_device:
-        raise ConfigEntryNotReady(
-            f"Could not find Berbel device with address {address}"
-        )
-
-    # Create the coordinator
-    coordinator = BerbelDataUpdateCoordinator(
-        hass, ble_device, entry.title or "Berbel"
+    address = entry.data[CONF_ADDRESS].upper()
+    coordinator = BerbelCoordinator(
+        hass,
+        address,
+        entry.title or "berbel",
+        entry.options.get(CONF_AUTO_LOWER, DEFAULT_AUTO_LOWER),
     )
-
-    # Fetch initial data so we have data when entities subscribe
     await coordinator.async_config_entry_first_refresh()
-
-    # Store the coordinator
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
-
-    # Set up platforms
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_reload))
 
-    # Register services
-    async def handle_set_immediate_refresh(call: ServiceCall) -> None:
-        """Handle set_immediate_refresh service call."""
-        enabled = call.data["enabled"]
-        # Apply to all coordinators
-        for coordinator in hass.data[DOMAIN].values():
-            if isinstance(coordinator, BerbelDataUpdateCoordinator):
-                coordinator.set_immediate_refresh(enabled)
-        _LOGGER.info("Set immediate refresh to %s for all Berbel devices", enabled)
+    if not hass.services.has_service(DOMAIN, SERVICE_PRESS):
 
-    async def handle_disconnect_ble(call: ServiceCall) -> None:
-        """Handle disconnect_ble service call."""
-        # Disconnect all coordinators
-        for coordinator in hass.data[DOMAIN].values():
-            if isinstance(coordinator, BerbelDataUpdateCoordinator):
-                await coordinator.client.disconnect()
-        _LOGGER.info("Disconnected BLE for all Berbel devices")
+        async def press(call: ServiceCall) -> None:
+            """Press a raw remote button code on every configured hood."""
+            for coord in hass.data[DOMAIN].values():
+                await coord.async_press(call.data["code"])
 
-    # Register services only once
-    if not hass.services.has_service(DOMAIN, "set_immediate_refresh"):
-        hass.services.async_register(
-            DOMAIN,
-            "set_immediate_refresh",
-            handle_set_immediate_refresh,
-            schema=SERVICE_SET_IMMEDIATE_REFRESH_SCHEMA,
-        )
-
-    if not hass.services.has_service(DOMAIN, "disconnect_ble"):
-        hass.services.async_register(
-            DOMAIN,
-            "disconnect_ble",
-            handle_disconnect_ble,
-        )
-
+        hass.services.async_register(DOMAIN, SERVICE_PRESS, press, schema=PRESS_SCHEMA)
     return True
 
 
+async def _reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload a config entry."""
-    # Get the coordinator
-    coordinator = hass.data[DOMAIN][entry.entry_id]
-    
-    # Clean up the coordinator and BLE connection
-    await coordinator.async_cleanup()
-    
-    # Unload platforms
-    if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        hass.data[DOMAIN].pop(entry.entry_id)
-
-    # Remove services if no more entries
-    if not hass.data[DOMAIN]:
-        hass.services.async_remove(DOMAIN, "set_immediate_refresh")
-        hass.services.async_remove(DOMAIN, "disconnect_ble")
-
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unload_ok:
+        coordinator: BerbelCoordinator = hass.data[DOMAIN].pop(entry.entry_id)
+        await coordinator.client.disconnect()
+        if not hass.data[DOMAIN]:
+            hass.services.async_remove(DOMAIN, SERVICE_PRESS)
     return unload_ok
-
-
-async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
-    """Migrate old entry."""
-    _LOGGER.debug("Migrating from version %s", config_entry.version)
-
-    if config_entry.version > 1:
-        # This means the user has downgraded from a future version
-        return False
-
-    if config_entry.version == 1:
-        # No migration needed for version 1
-        pass
-
-    _LOGGER.info("Migration to version %s successful", config_entry.version)
-
-    return True 

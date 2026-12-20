@@ -1,38 +1,40 @@
-# Berbel Skyline Edge Base - Home Assistant Integration
+# berbel Skyline Edge - Home Assistant Integration
 
-A Home Assistant integration for the **Berbel Skyline Edge Base** range hood with Bluetooth Low Energy (BLE) connectivity.
+A Home Assistant integration for **berbel Skyline Edge** range hoods over Bluetooth LE.
 
-> **⚠️ Device Compatibility**: This integration is specifically developed and tested for the **Berbel Skyline Edge Base** model. Other Berbel range hoods may work but are not tested or officially supported.
+> Fork of [dirkbloessl/berbel-ha](https://github.com/dirkbloessl/berbel-ha). The original wrote
+> fixed 31-byte frames to the hood's full-state characteristic, which reset the fan whenever a light
+> changed, and the other way round. Fan control never worked reliably that way. This version
+> drives the hood the way the berbel app does: with remote key presses. Protocol background:
+> [tfohlmeister/berbel-remote](https://github.com/tfohlmeister/berbel-remote/blob/main/REVERSE_ENGINEERING.md).
 
-## ✨ Features
+## Features
 
-### 🌬️ Fan Control
-- **3 Speed Levels**: Precise control with 0-3 speed settings
-- **Percentage Control**: Set speed as percentage (0-100%)
-- **Direct On/Off**: Toggle between off and level 1
-- **Postrun Status**: Monitor automatic fan postrun operation
+- **Fan:** levels 1, 2, 3 and Power (25/50/75/100 %). The hood ignores fan keys while it is
+  raised, so turning the fan on lowers the hood first (this can be turned off in the options).
+  Turning it off stops the fan completely, skipping after-run.
+- **Lights:** the effect (ambient) light and the down lights, each with on/off and a colour
+  temperature from 2700 to 6500 K.
+- **Lift:** Raise and Lower buttons, a lift position sensor (0 % top, 100 % lowered) and a
+  "moving" sensor.
+- **After-run:** a binary sensor.
+- **Service** `berbel.press_button`: sends any raw remote key code.
 
-### 💡 Dual Light Control
-- **Separate Top & Bottom Lights**: Independent control of both light zones
-- **Brightness Control**: 0-100% dimming for each light
-- **Color Temperature**: Adjustable from 2700K (warm) to 6500K (cool)
-- **Individual On/Off**: Control each light independently
+Everything is local. The hood accepts only one BLE connection at a time, so close the
+berbel app while Home Assistant is connected. The integration releases the connection
+after 20 s idle.
 
-### 🔧 Smart Features
-- **Automatic Discovery**: Plug-and-play Bluetooth setup
-- **Local Control**: No cloud connection required
-- **Real-time Updates**: Status updates every 18 seconds
-- **Connection Pooling**: Optimized BLE performance
-- **Error Handling**: Robust connection management with automatic retry
+## Protocol summary
 
-## 🏠 Home Assistant Entities
+| Characteristic | Use |
+|---|---|
+| `f006f004` | key press: write `00 <code>`, wait ~0.5 s, write `00 00` |
+| `f006f005` | status bitmask frame (fallback) |
+| `f006f006` | full state, **read only**: byte 0 lift motion, 1 position, 4/5 light brightness, 16 fan, 17 after-run |
+| `f006f007` | settings: byte 6/7 = colour temperature of down/effect light, 0 cold to 250 warm |
 
-Each Berbel Skyline Edge Base device creates **4 entities**:
-
-1. **🌬️ Fan Entity** - Speed control and on/off switching
-2. **💡 Light Top Entity** - Upper light with brightness and color temperature
-3. **💡 Light Bottom Entity** - Lower light with brightness and color temperature  
-4. **🔄 Postrun Binary Sensor** - Shows when automatic postrun is active
+Key codes: `02`/`03`/`04`/`05` fan 1/2/3/P (hood must be lowered), `0C` after-run/level 0,
+`06` effect light, `0A` down lights, `09` raise, `0D` lower.
 
 ## 📋 Requirements
 
@@ -98,8 +100,7 @@ service: light.turn_on
 target:
   entity_id: light.berbel_light_top
 data:
-  brightness_pct: 75
-  color_temp: 370  # Warm white
+  color_temp_kelvin: 3000  # warm white
 
 # Turn on both lights
 service: light.turn_on
@@ -124,8 +125,6 @@ automation:
         entity_id: 
           - light.berbel_light_top
           - light.berbel_light_bottom
-      data:
-        brightness_pct: 80
 
 # Auto fan when high humidity
 automation:
@@ -142,22 +141,14 @@ automation:
         percentage: 66  # Level 2
 ```
 
-## 🔧 Advanced Services
+## 🔧 Services
 
-The integration provides additional services for advanced control:
-
-### `berbel.set_immediate_refresh`
-Control immediate status updates after commands (for performance tuning):
+### `berbel.press_button`
+Send a raw remote key code, for example `3` for fan level 2:
 ```yaml
-service: berbel.set_immediate_refresh
+service: berbel.press_button
 data:
-  enabled: false  # Disable for better performance
-```
-
-### `berbel.disconnect_ble`
-Manually disconnect BLE connection (useful for troubleshooting):
-```yaml
-service: berbel.disconnect_ble
+  code: 3
 ```
 
 ## 🐛 Troubleshooting
@@ -167,8 +158,6 @@ service: berbel.disconnect_ble
 - Check that no other device is connected to the range hood
 - Try restarting the Bluetooth service: `sudo systemctl restart bluetooth`
 
-### Performance Issues
-- Disable immediate refresh: Use `berbel.set_immediate_refresh` with `enabled: false`
 - Check for interference from other Bluetooth devices
 - Ensure stable power supply to the range hood
 
@@ -183,13 +172,14 @@ logger:
 
 ## 🔄 Version History
 
-### v0.1.0 (Current)
-- Initial release for Berbel Skyline Edge Base
-- Fan control with 3 speed levels
-- Dual light control with brightness and color temperature
-- Postrun status monitoring
-- Optimized BLE connection pooling
-- Automatic device discovery
+### v0.3.0
+- Control by remote key presses instead of full-state writes; the fan now works
+- Power level, automatic lowering before fan start, complete stop on fan off
+- Colour temperature for both lights through the settings characteristic
+- Lift buttons, position and moving sensors, `berbel.press_button` service
+
+### v0.1.0
+- Initial release by dirkbloessl
 
 ## 🤝 Contributing
 

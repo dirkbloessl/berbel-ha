@@ -1,48 +1,82 @@
 {
   "config": {
     "step": {
-      "bluetooth": {
-        "title": "Berbel Skyline Edge Base entdeckt",
-        "description": "Ein Berbel Skyline Edge Base Gerät wurde über Bluetooth entdeckt"
-      },
       "confirm": {
-        "title": "Berbel Skyline Edge Base hinzufügen",
-        "description": "Möchten Sie das entdeckte Berbel Skyline Edge Base Gerät **{name}** ({address}) hinzufügen?"
+        "title": "Add berbel hood",
+        "description": "Add the berbel hood **{name}** ({address})?"
       },
       "user": {
-        "title": "Berbel Skyline Edge Base hinzufügen",
-        "description": "Wählen Sie Ihr Berbel Skyline Edge Base Gerät aus der Liste der erkannten Geräte aus.",
+        "title": "Add berbel hood",
+        "description": "Pick your hood from the discovered Bluetooth devices.",
         "data": {
-          "address": "Gerät"
+          "address": "Device"
         }
       }
     },
-    "error": {
-      "cannot_connect": "Verbindung zum Gerät fehlgeschlagen",
-      "unknown": "Unbekannter Fehler aufgetreten"
-    },
     "abort": {
-      "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
-      "cannot_connect": "Verbindung zum Gerät fehlgeschlagen. Stellen Sie sicher, dass das Gerät eingeschaltet und in Reichweite ist.",
-      "no_devices_found": "Keine Berbel Skyline Edge Base Geräte gefunden. Stellen Sie sicher, dass Bluetooth aktiviert ist und das Gerät eingeschaltet ist.",
-      "not_supported": "Dieses Gerät wird nicht unterstützt",
-      "discovery_error": "Fehler bei der Geräteerkennung"
+      "already_configured": "Device is already configured",
+      "cannot_connect": "Could not connect. Make sure the hood is powered, in range, and that the berbel app is not connected to it.",
+      "no_devices_found": "No berbel hood found over Bluetooth.",
+      "not_supported": "Device not supported",
+      "discovery_error": "Discovery error"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "berbel options",
+        "data": {
+          "auto_lower": "Lower the hood automatically when starting the fan"
+        }
+      }
     }
   },
   "entity": {
     "fan": {
-      "name": "Lüfter"
+      "fan": {
+        "name": "Fan"
+      }
     },
     "light": {
-      "name": "Licht {position}"
+      "light_top": {
+        "name": "Effect light (ambient)"
+      },
+      "light_bottom": {
+        "name": "Down lights"
+      }
     },
     "binary_sensor": {
       "postrun": {
-        "name": "Nachlauf"
+        "name": "Postrun"
+      },
+      "moving": {
+        "name": "Lift moving"
+      }
+    },
+    "button": {
+      "raise": {
+        "name": "Raise hood"
+      },
+      "lower": {
+        "name": "Lower hood"
+      }
+    },
+    "sensor": {
+      "lift_position": {
+        "name": "Lift position"
       }
     }
   },
-  "device": {
-    "name": "Berbel Skyline Edge Base"
+  "services": {
+    "press_button": {
+      "name": "Press remote button",
+      "description": "Send a raw remote button code (e.g. 3 = fan level 2).",
+      "fields": {
+        "code": {
+          "name": "Code",
+          "description": "Button code 1-255"
+        }
+      }
+    }
   }
-} 
+}

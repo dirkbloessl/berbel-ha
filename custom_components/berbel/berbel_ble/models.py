@@ -1,50 +1,90 @@
-"""Data models for the Berbel BLE module."""
-
+"""Data model and status parsing for berbel hoods."""
 from __future__ import annotations
+
 import dataclasses
-from .const import MAX_KELVIN, MIN_KELVIN
+
+from .const import (
+    LIFT_BOTTOM,
+    LIFT_MOVING,
+    ST_COOK_LIGHT,
+    ST_EFFECT_LIGHT,
+    ST_FAN_1,
+    ST_FAN_2,
+    ST_FAN_3,
+    ST_FAN_POWER,
+    ST_MOVING_DOWN,
+    ST_MOVING_UP,
+    ST_POSTRUN,
+    STATE_AFTERRUN,
+    STATE_COOK_BRIGHTNESS,
+    STATE_EFFECT_BRIGHTNESS,
+    STATE_FAN,
+    STATE_LIFT,
+    STATE_POSITION,
+    SETTINGS_COOK_TEMP,
+    SETTINGS_EFFECT_TEMP,
+)
+
+
+def _bit(frame: bytes, field: tuple[int, int], all_bits: bool = False) -> bool:
+    idx, mask = field
+    if len(frame) <= idx:
+        return False
+    if all_bits:
+        return frame[idx] & mask == mask
+    return frame[idx] & mask != 0
 
 
 @dataclasses.dataclass
-class BerbelDevice:
-    """Response data with information about the Berbel device"""
+class BerbelState:
+    """Decoded hood state."""
 
-    name: str = ""
-    address: str = ""
-    light_top_on: bool = False
-    light_bottom_on: bool = False
-    light_top_brightness: int = 0      # 0-100%
-    light_bottom_brightness: int = 0   # 0-100%
-    light_top_color: int = 0           # 0-100%
-    light_bottom_color: int = 0        # 0-100%
-    fan_level: int = 0
-    fan_postrun_active: bool = False
-
-    def __post_init__(self):
-        """Validates the values after initialization."""
-        self.light_top_brightness = max(0, min(100, self.light_top_brightness))
-        self.light_bottom_brightness = max(0, min(100, self.light_bottom_brightness))
-        self.light_top_color = max(0, min(100, self.light_top_color))
-        self.light_bottom_color = max(0, min(100, self.light_bottom_color))
-        self.fan_level = max(0, min(4, self.fan_level))
+    fan_level: int = 0                 # 0 off, 1-3, 4 = power
+    light_top_on: bool = False         # effect light
+    light_bottom_on: bool = False      # cooktop / down lights
+    postrun_active: bool = False
+    moving: bool = False
+    position: int | None = None        # 0 = top, 100 = bottom (lowered)
+    temp_top: int | None = None        # 0 cold .. 250 warm
+    temp_bottom: int | None = None
+    raw_status: str = ""
+    raw_state: str = ""
+    raw_settings: str = ""
 
     @property
-    def light_top_color_kelvin(self) -> int:
-        """Converts the top light color from percentage to Kelvin."""
-        # 0% = 6500K, 100% = 2700K, linear dazwischen
-        return int(round(MAX_KELVIN - (self.light_top_color / 100) * (MAX_KELVIN - MIN_KELVIN)))
+    def lowered(self) -> bool | None:
+        return None if self.position is None else self.position >= 95
 
-    @property
-    def light_bottom_color_kelvin(self) -> int:
-        """Converts the bottom light color from percentage to Kelvin."""
-        return int(round(MAX_KELVIN - (self.light_bottom_color / 100) * (MAX_KELVIN - MIN_KELVIN)))
+    @classmethod
+    def from_frames(cls, status: bytes, state: bytes = b"", settings: bytes = b"") -> "BerbelState":
+        """Decode f006f006 (preferred), falling back to the f006f005 bitmask frame."""
+        if status and all(b == 0x11 for b in status):  # sync frame after connect
+            status = b""
+        result = cls(raw_status=bytes(status).hex(), raw_state=bytes(state).hex(),
+                     raw_settings=bytes(settings).hex())
 
-    def __str__(self) -> str:
-        """User-friendly string representation."""
-        return (f"BerbelDevice(name='{self.name}', address='{self.address}', "
-                f"light_top_on={self.light_top_on}, light_bottom_on={self.light_bottom_on}, "
-                f"light_top_brightness={self.light_top_brightness}, "
-                f"light_bottom_brightness={self.light_bottom_brightness}, "
-                f"light_top_color={self.light_top_color}, "
-                f"light_bottom_color={self.light_bottom_color}, "
-                f"fan_level={self.fan_level}, fan_postrun_active={self.fan_postrun_active})") 
+        if len(state) > STATE_AFTERRUN:
+            result.fan_level = min(state[STATE_FAN], 4)
+            result.postrun_active = state[STATE_AFTERRUN] == 1
+            result.light_bottom_on = state[STATE_COOK_BRIGHTNESS] > 0
+            result.light_top_on = state[STATE_EFFECT_BRIGHTNESS] > 0
+            result.moving = state[STATE_LIFT] in LIFT_MOVING
+            result.position = min(100, round(state[STATE_POSITION] * 100 / LIFT_BOTTOM))
+        else:
+            if _bit(status, ST_FAN_POWER):
+                result.fan_level = 4
+            elif _bit(status, ST_FAN_3):
+                result.fan_level = 3
+            elif _bit(status, ST_FAN_2):
+                result.fan_level = 2
+            elif _bit(status, ST_FAN_1):
+                result.fan_level = 1
+            result.light_top_on = _bit(status, ST_EFFECT_LIGHT)
+            result.light_bottom_on = _bit(status, ST_COOK_LIGHT)
+            result.postrun_active = _bit(status, ST_POSTRUN, all_bits=True)
+            result.moving = _bit(status, ST_MOVING_UP) or _bit(status, ST_MOVING_DOWN)
+
+        if len(settings) > SETTINGS_EFFECT_TEMP:
+            result.temp_bottom = settings[SETTINGS_COOK_TEMP]
+            result.temp_top = settings[SETTINGS_EFFECT_TEMP]
+        return result

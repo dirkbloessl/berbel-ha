@@ -1,241 +1,193 @@
-"""Data update coordinator for Berbel integration."""
+"""Data update coordinator for the berbel integration."""
 from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from datetime import timedelta
-from typing import Any
 
-from bleak import BleakError
-from bleak.backends.device import BLEDevice
+from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
-from homeassistant.exceptions import ConfigEntryNotReady
 
-from .berbel_ble import BerbelBluetoothDeviceData, BerbelDevice
-from .const import DOMAIN, UPDATE_INTERVAL
+from .berbel_ble import BerbelClient, BerbelState
+from .berbel_ble.const import (
+    BTN_COOK_LIGHT,
+    BTN_EFFECT_LIGHT,
+    BTN_LOWER,
+    BTN_POSTRUN,
+    BTN_RAISE,
+    FAN_LEVEL_BUTTONS,
+    SETTINGS_COOK_TEMP,
+    SETTINGS_EFFECT_TEMP,
+    TEMP_MAX,
+)
+from .const import (
+    DOMAIN,
+    FAN_RETRY_INTERVAL,
+    FAN_START_TIMEOUT,
+    LOWER_TIMEOUT,
+    STATE_SETTLE,
+    UPDATE_INTERVAL,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class BerbelDataUpdateCoordinator(DataUpdateCoordinator[BerbelDevice]):
-    """Class to manage fetching data from the Berbel device."""
+class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
+    """Polls the hood and serialises all commands on one BLE connection."""
 
-    def __init__(
-        self,
-        hass: HomeAssistant,
-        device: BLEDevice,
-        name: str,
-    ) -> None:
-        """Initialize the coordinator."""
+    def __init__(self, hass: HomeAssistant, address: str, name: str, auto_lower: bool) -> None:
         super().__init__(
             hass,
             _LOGGER,
             name=f"{DOMAIN}_{name}",
             update_interval=timedelta(seconds=UPDATE_INTERVAL),
         )
-        self.ble_device = device
-        self.client = BerbelBluetoothDeviceData(_LOGGER)
-        self._connection_lock = asyncio.Lock()
-        self._immediate_refresh = True  # Controls immediate status updates after commands
-        self._consecutive_failures = 0
-        self._max_consecutive_failures = 3  # Maximum 3 consecutive failures
-        _LOGGER.info("Initializing Berbel coordinator for device %s (%s)", name, device.address)
+        self.address = address
+        self.auto_lower = auto_lower
+        self.device_type: str | None = None
+        self.client = BerbelClient(name)
+        self._failures = 0
 
-    async def _async_update_data(self) -> BerbelDevice:
-        """Update data via library."""
-        _LOGGER.debug("Starting data update for device %s", self.ble_device.address)
-        try:
-            # Use separate lock for updates to avoid deadlocks
-            device_data = await self.client.update_device(self.ble_device)
-            _LOGGER.debug("Updated device data: %s", device_data)
-            _LOGGER.info("Successfully updated data for %s: Fan=%d, Top Light=%s, Bottom Light=%s", 
-                       self.ble_device.address, device_data.fan_level, 
-                       device_data.light_top_on, device_data.light_bottom_on)
-            
-            # Reset failure counter on successful update
-            self._consecutive_failures = 0
-            return device_data
-            
-        except BleakError as err:
-            self._consecutive_failures += 1
-            _LOGGER.warning("BLE connection failed for %s (failure %d/%d): %s", 
-                          self.ble_device.address, self._consecutive_failures, 
-                          self._max_consecutive_failures, err)
-            
-            # Only treat as UpdateFailed when too many consecutive failures
-            if self._consecutive_failures >= self._max_consecutive_failures:
-                _LOGGER.error("Too many consecutive failures for %s, marking as unavailable", 
-                            self.ble_device.address)
-                raise UpdateFailed(f"Device unavailable after {self._consecutive_failures} failures: {err}") from err
-            
-            # For few failures: keep old data and warn
-            if self.data is not None:
-                _LOGGER.warning("Keeping previous data for %s due to temporary BLE error", 
-                              self.ble_device.address)
-                return self.data
-            else:
-                raise UpdateFailed(f"Initial connection failed: {err}") from err
-                
-        except Exception as err:
-            self._consecutive_failures += 1
-            _LOGGER.exception("Unexpected error fetching device data for %s (failure %d/%d)", 
-                            self.ble_device.address, self._consecutive_failures, 
-                            self._max_consecutive_failures)
-            
-            # Only treat as UpdateFailed when too many consecutive failures
-            if self._consecutive_failures >= self._max_consecutive_failures:
-                _LOGGER.error("Too many consecutive failures for %s, marking as unavailable", 
-                            self.ble_device.address)
-                raise UpdateFailed(f"Device unavailable after {self._consecutive_failures} failures: {err}") from err
-            
-            # For few failures: keep old data and warn
-            if self.data is not None:
-                _LOGGER.warning("Keeping previous data for %s due to temporary error", 
-                              self.ble_device.address)
-                return self.data
-            else:
-                raise UpdateFailed(f"Initial connection failed: {err}") from err
+    def _ble_device(self):
+        device = bluetooth.async_ble_device_from_address(self.hass, self.address, connectable=True)
+        if device is None:
+            raise HomeAssistantError(f"berbel hood {self.address} is not reachable over Bluetooth")
+        return device
 
-    async def _execute_command_optimized(self, command_func, *args, **kwargs) -> None:
-        """Executes a command and triggers status update only when needed."""
+    async def _async_update_data(self) -> BerbelState:
         try:
-            _LOGGER.debug("Coordinator: Executing optimized command...")
-            async with self._connection_lock:
-                await command_func(*args, **kwargs)
-                _LOGGER.debug("Coordinator: Command executed successfully")
-            
-            # Trigger immediate update only when needed
-            if self._immediate_refresh:
-                _LOGGER.debug("Coordinator: Triggering immediate update...")
-                await self.async_request_refresh()
-            else:
-                _LOGGER.debug("Coordinator: Skipping immediate update, waiting for next scheduled update")
-                
-        except BleakError as err:
-            _LOGGER.error("Failed to execute command for %s: %s", self.ble_device.address, err)
+            async with self.client.lock:
+                ble = self._ble_device()
+                if self.device_type is None:
+                    try:
+                        self.device_type = await self.client.read_device_type(ble)
+                        _LOGGER.info("berbel hood %s is a %s", self.address, self.device_type)
+                    except Exception as err:  # noqa: BLE001
+                        _LOGGER.debug("Could not read device type: %s", err)
+                        self.device_type = ""
+                state = await self.client.read_state(ble)
+        except Exception as err:  # noqa: BLE001
+            self._failures += 1
+            if self.data is not None and self._failures < 3:
+                _LOGGER.debug("Update failed (%d), keeping last state: %s", self._failures, err)
+                return self.data
+            raise UpdateFailed(f"Cannot read berbel hood: {err}") from err
+        self._failures = 0
+        return state
+
+    async def _press_and_read(self, code: int) -> BerbelState:
+        ble = self._ble_device()
+        await self.client.press(ble, code)
+        await asyncio.sleep(STATE_SETTLE)
+        return await self.client.read_state(ble)
+
+    async def _command(self, func) -> None:
+        try:
+            async with self.client.lock:
+                state = await func()
+        except HomeAssistantError:
             raise
-        except Exception as err:
-            _LOGGER.exception("Unexpected error executing command for %s", self.ble_device.address)
-            raise
+        except Exception as err:  # noqa: BLE001
+            raise HomeAssistantError(f"berbel command failed: {err}") from err
+        if state is not None:
+            self.async_set_updated_data(state)
+
+    # ---- fan -------------------------------------------------------------
 
     async def async_set_fan_level(self, level: int) -> None:
-        """Set fan level."""
-        if not 0 <= level <= 3:
-            raise ValueError("Fan level must be between 0 and 3")
+        """Set 0 (off) .. 4 (power). Lowers the hood first when starting from off."""
+        if not 0 <= level <= 4:
+            raise ValueError("fan level must be 0-4")
 
-        _LOGGER.info("Setting fan level to %d for device %s", level, self.ble_device.address)
-        try:
-            await self._execute_command_optimized(
-                self.client.set_fan_level, self.ble_device, level
+        async def run() -> BerbelState:
+            ble = self._ble_device()
+            current = await self.client.read_state(ble)
+            if level == current.fan_level and not (level and current.postrun_active):
+                return current
+            if level == 0:
+                # First press of 0x0C drops to level 1 with postrun, the second
+                # stops the fan. Press until the hood reports it off.
+                state = current
+                for _ in range(3):
+                    state = await self._press_and_read(BTN_POSTRUN)
+                    if state.fan_level == 0:
+                        break
+                return state
+
+            code = FAN_LEVEL_BUTTONS[level]
+            if current.fan_level == 0 and self.auto_lower and current.lowered is not True:
+                # The hood acknowledges but ignores fan keys while raised.
+                _LOGGER.info("Lowering hood before starting the fan")
+                if not current.moving:
+                    await self.client.press(ble, BTN_LOWER)
+                await self._wait_lowered(ble)
+
+            state = await self._press_and_read(code)
+            deadline = time.monotonic() + FAN_START_TIMEOUT
+            while state.fan_level != level and time.monotonic() < deadline:
+                await asyncio.sleep(FAN_RETRY_INTERVAL)
+                state = await self.client.read_state(ble)
+                if state.fan_level == level or state.moving:
+                    continue
+                state = await self._press_and_read(code)
+            if state.fan_level != level:
+                _LOGGER.warning("Fan reports level %d, wanted %d", state.fan_level, level)
+            return state
+
+        await self._command(run)
+
+    async def _wait_lowered(self, ble) -> BerbelState:
+        deadline = time.monotonic() + LOWER_TIMEOUT
+        while True:
+            await asyncio.sleep(FAN_RETRY_INTERVAL)
+            state = await self.client.read_state(ble)
+            if (state.lowered or state.lowered is None) and not state.moving:
+                return state
+            if time.monotonic() > deadline:
+                _LOGGER.warning("Hood not reported lowered after %.0fs", LOWER_TIMEOUT)
+                return state
+
+    # ---- lights ----------------------------------------------------------
+
+    async def async_set_light(self, top: bool, on: bool) -> None:
+        """Toggle the effect (top) or cooktop (bottom) light if it differs."""
+
+        async def run() -> BerbelState:
+            current = await self.client.read_state(self._ble_device())
+            if (current.light_top_on if top else current.light_bottom_on) == on:
+                return current
+            return await self._press_and_read(BTN_EFFECT_LIGHT if top else BTN_COOK_LIGHT)
+
+        await self._command(run)
+
+    async def async_set_light_temp(self, top: bool, value: int) -> None:
+        """Set colour temperature 0 (cold) .. 250 (warm) via f006f007."""
+        value = max(0, min(TEMP_MAX, value))
+
+        async def run() -> BerbelState:
+            ble = self._ble_device()
+            await self.client.write_setting(
+                ble, SETTINGS_EFFECT_TEMP if top else SETTINGS_COOK_TEMP, value
             )
-            _LOGGER.info("Successfully set fan level to %d", level)
-        except Exception as err:
-            _LOGGER.error("Failed to set fan level: %s", err)
-            raise
+            await asyncio.sleep(0.3)
+            return await self.client.read_state(ble)
 
-    async def async_set_light_brightness(
-        self, top_brightness: int | None = None, bottom_brightness: int | None = None
-    ) -> None:
-        """Set light brightness."""
-        if top_brightness is not None and not 0 <= top_brightness <= 100:
-            raise ValueError("Top brightness must be between 0 and 100")
-        if bottom_brightness is not None and not 0 <= bottom_brightness <= 100:
-            raise ValueError("Bottom brightness must be between 0 and 100")
+        await self._command(run)
 
-        _LOGGER.info("Setting light brightness - top: %s, bottom: %s for device %s", 
-                    top_brightness, bottom_brightness, self.ble_device.address)
-        try:
-            if top_brightness is not None and bottom_brightness is not None:
-                await self._execute_command_optimized(
-                    self.client.set_both_lights_brightness, self.ble_device, top_brightness, bottom_brightness
-                )
-            elif top_brightness is not None:
-                await self._execute_command_optimized(
-                    self.client.set_light_top_brightness, self.ble_device, top_brightness
-                )
-            elif bottom_brightness is not None:
-                await self._execute_command_optimized(
-                    self.client.set_light_bottom_brightness, self.ble_device, bottom_brightness
-                )
-            
-            _LOGGER.info("Successfully set light brightness")
-        except Exception as err:
-            _LOGGER.error("Failed to set light brightness: %s", err)
-            raise
+    # ---- raw buttons -----------------------------------------------------
 
-    async def async_set_light_on_off(
-        self, top_on: bool | None = None, bottom_on: bool | None = None
-    ) -> None:
-        """Set light on/off state."""
-        _LOGGER.info("Setting light on/off - top: %s, bottom: %s for device %s", 
-                    top_on, bottom_on, self.ble_device.address)
-        try:
-            if top_on is not None and bottom_on is not None:
-                if top_on and bottom_on:
-                    await self._execute_command_optimized(
-                        self.client.turn_both_lights_on, self.ble_device
-                    )
-                elif not top_on and not bottom_on:
-                    await self._execute_command_optimized(
-                        self.client.turn_both_lights_off, self.ble_device
-                    )
-                else:
-                    # Mixed state - handle individually
-                    if top_on is not None:
-                        await self._execute_command_optimized(
-                            self.client.set_light_top_on, self.ble_device, top_on
-                        )
-                    if bottom_on is not None:
-                        await self._execute_command_optimized(
-                            self.client.set_light_bottom_on, self.ble_device, bottom_on
-                        )
-            elif top_on is not None:
-                await self._execute_command_optimized(
-                    self.client.set_light_top_on, self.ble_device, top_on
-                )
-            elif bottom_on is not None:
-                await self._execute_command_optimized(
-                    self.client.set_light_bottom_on, self.ble_device, bottom_on
-                )
-            
-            _LOGGER.info("Successfully set light on/off state")
-        except Exception as err:
-            _LOGGER.error("Failed to set light on/off: %s", err)
-            raise
+    async def async_press(self, code: int) -> None:
+        await self._command(lambda: self._press_and_read(code))
 
-    async def async_set_light_color_temp(
-        self, top_kelvin: int | None = None, bottom_kelvin: int | None = None
-    ) -> None:
-        """Set light color temperature."""
-        _LOGGER.info("Setting light color temp - top: %s K, bottom: %s K for device %s", 
-                    top_kelvin, bottom_kelvin, self.ble_device.address)
-        try:
-            if top_kelvin is not None and bottom_kelvin is not None:
-                await self._execute_command_optimized(
-                    self.client.set_both_lights_color_kelvin, self.ble_device, top_kelvin, bottom_kelvin
-                )
-            elif top_kelvin is not None:
-                await self._execute_command_optimized(
-                    self.client.set_light_top_color_kelvin, self.ble_device, top_kelvin
-                )
-            elif bottom_kelvin is not None:
-                await self._execute_command_optimized(
-                    self.client.set_light_bottom_color_kelvin, self.ble_device, bottom_kelvin
-                )
-            
-            _LOGGER.info("Successfully set light color temperature")
-        except Exception as err:
-            _LOGGER.error("Failed to set light color temperature: %s", err)
-            raise
+    async def async_raise(self) -> None:
+        await self.async_press(BTN_RAISE)
 
-    def set_immediate_refresh(self, enabled: bool) -> None:
-        """Enables or disables immediate status updates after commands."""
-        self._immediate_refresh = enabled
-        _LOGGER.info("Immediate refresh %s", "enabled" if enabled else "disabled")
+    async def async_lower(self) -> None:
+        await self.async_press(BTN_LOWER)
 
-    async def async_cleanup(self) -> None:
-        """Cleanup coordinator resources."""
-        if hasattr(self.client, 'disconnect'):
-            await self.client.disconnect()
-        _LOGGER.info("Coordinator cleanup completed") 
+    async def async_shutdown(self) -> None:
+        await super().async_shutdown()
+        await self.client.disconnect()

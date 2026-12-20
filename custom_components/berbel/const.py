@@ -1,26 +1,19 @@
-"""Constants for the Berbel Skyline Edge Base integration."""
+"""Constants for the berbel integration."""
 from __future__ import annotations
 
 from typing import Final
 
-# Integration domain
 DOMAIN: Final = "berbel"
-
-# Update interval in seconds (optimiert für Connection-Pooling mit 20s Timeout)
-UPDATE_INTERVAL: Final = 18
-
-# Device manufacturer
-MANUFACTURER: Final = "Berbel"
-
-# Supported device models (primary target: Skyline Edge Base)
+MANUFACTURER: Final = "berbel"
+UPDATE_INTERVAL: Final = 30  # seconds
 SUPPORTED_MODELS: Final = ["SKE", "BERBEL"]
 
-# Entity suffixes
-FAN_SUFFIX: Final = "Fan"
-LIGHT_TOP_SUFFIX: Final = "Light Top"
-LIGHT_BOTTOM_SUFFIX: Final = "Light Bottom"
-SWITCH_POSTRUN_SUFFIX: Final = "Nachlauf"
+CONF_AUTO_LOWER: Final = "auto_lower"
+DEFAULT_AUTO_LOWER: Final = True
 
-# Attributes
-ATTR_FAN_POSTRUN: Final = "postrun_active"
-ATTR_COLOR_TEMP_KELVIN: Final = "color_temp_kelvin" 
+# Starting the fan while the hood is raised is ignored by the hood, so the
+# integration lowers it first and retries the level until the status shows it.
+FAN_START_TIMEOUT: Final = 15.0   # seconds to keep retrying the fan key
+LOWER_TIMEOUT: Final = 40.0       # lowering takes about 18 s
+FAN_RETRY_INTERVAL: Final = 2.0
+STATE_SETTLE: Final = 1.5         # seconds between a press and reading the result

@@ -1,0 +1,82 @@
+{
+  "config": {
+    "step": {
+      "confirm": {
+        "title": "Add berbel hood",
+        "description": "Add the berbel hood **{name}** ({address})?"
+      },
+      "user": {
+        "title": "Add berbel hood",
+        "description": "Pick your hood from the discovered Bluetooth devices.",
+        "data": {
+          "address": "Device"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Device is already configured",
+      "cannot_connect": "Could not connect. Make sure the hood is powered, in range, and that the berbel app is not connected to it.",
+      "no_devices_found": "No berbel hood found over Bluetooth.",
+      "not_supported": "Device not supported",
+      "discovery_error": "Discovery error"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "berbel options",
+        "data": {
+          "auto_lower": "Lower the hood automatically when starting the fan"
+        }
+      }
+    }
+  },
+  "entity": {
+    "fan": {
+      "fan": {
+        "name": "Fan"
+      }
+    },
+    "light": {
+      "light_top": {
+        "name": "Effect light (ambient)"
+      },
+      "light_bottom": {
+        "name": "Down lights"
+      }
+    },
+    "binary_sensor": {
+      "postrun": {
+        "name": "Postrun"
+      },
+      "moving": {
+        "name": "Lift moving"
+      }
+    },
+    "button": {
+      "raise": {
+        "name": "Raise hood"
+      },
+      "lower": {
+        "name": "Lower hood"
+      }
+    },
+    "sensor": {
+      "lift_position": {
+        "name": "Lift position"
+      }
+    }
+  },
+  "services": {
+    "press_button": {
+      "name": "Press remote button",
+      "description": "Send a raw remote button code (e.g. 3 = fan level 2).",
+      "fields": {
+        "code": {
+          "name": "Code",
+          "description": "Button code 1-255"
+        }
+      }
+    }
+  }
+}

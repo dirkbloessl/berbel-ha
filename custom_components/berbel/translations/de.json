@@ -1,0 +1,82 @@
+{
+  "config": {
+    "step": {
+      "confirm": {
+        "title": "berbel Haube hinzufügen",
+        "description": "Die berbel Haube **{name}** ({address}) hinzufügen?"
+      },
+      "user": {
+        "title": "berbel Haube hinzufügen",
+        "description": "Wähle deine Haube aus den gefundenen Bluetooth-Geräten.",
+        "data": {
+          "address": "Gerät"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Gerät ist bereits eingerichtet",
+      "cannot_connect": "Verbindung fehlgeschlagen. Haube eingeschaltet, in Reichweite und berbel App getrennt?",
+      "no_devices_found": "Keine berbel Haube per Bluetooth gefunden.",
+      "not_supported": "Gerät wird nicht unterstützt",
+      "discovery_error": "Fehler bei der Geräteerkennung"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "berbel Optionen",
+        "data": {
+          "auto_lower": "Haube beim Einschalten des Lüfters automatisch absenken"
+        }
+      }
+    }
+  },
+  "entity": {
+    "fan": {
+      "fan": {
+        "name": "Lüfter"
+      }
+    },
+    "light": {
+      "light_top": {
+        "name": "Effektbeleuchtung (Ambiente)"
+      },
+      "light_bottom": {
+        "name": "Downlights"
+      }
+    },
+    "binary_sensor": {
+      "postrun": {
+        "name": "Nachlauf"
+      },
+      "moving": {
+        "name": "Lift fährt"
+      }
+    },
+    "button": {
+      "raise": {
+        "name": "Haube hochfahren"
+      },
+      "lower": {
+        "name": "Haube absenken"
+      }
+    },
+    "sensor": {
+      "lift_position": {
+        "name": "Liftposition"
+      }
+    }
+  },
+  "services": {
+    "press_button": {
+      "name": "Fernbedienungstaste drücken",
+      "description": "Sendet einen rohen Tastencode (z. B. 3 = Lüfterstufe 2).",
+      "fields": {
+        "code": {
+          "name": "Code",
+          "description": "Tastencode 1-255"
+        }
+      }
+    }
+  }
+}

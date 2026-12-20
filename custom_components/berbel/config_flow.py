@@ -5,7 +5,6 @@ import logging
 from typing import Any
 
 import voluptuous as vol
-from bleak import BleakError
 from homeassistant import config_entries
 from homeassistant.components import bluetooth
 from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
@@ -13,8 +12,10 @@ from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.device_registry import format_mac
 
-from .berbel_ble import BerbelBluetoothDeviceData
-from .const import DOMAIN, MANUFACTURER, SUPPORTED_MODELS
+from homeassistant.core import callback
+
+from .berbel_ble import BerbelClient
+from .const import CONF_AUTO_LOWER, DEFAULT_AUTO_LOWER, DOMAIN, SUPPORTED_MODELS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -147,17 +148,29 @@ class BerbelConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return any(model in name_upper for model in SUPPORTED_MODELS)
 
     async def _test_connection(self, discovery_info: BluetoothServiceInfoBleak) -> None:
-        """Test the connection to the device."""
-        ble_device = discovery_info.device
-        client = BerbelBluetoothDeviceData(_LOGGER)
-        
+        """Connect once and read the status frame."""
+        client = BerbelClient(discovery_info.name or "berbel")
         try:
-            # Try to connect and read basic device info
-            device = await client.update_device(ble_device)
-            _LOGGER.debug("Successfully connected to device: %s", device)
-        except BleakError as err:
-            _LOGGER.error("BLE connection failed: %s", err)
-            raise
-        except Exception as err:
-            _LOGGER.error("Unexpected error during connection test: %s", err)
-            raise 
+            async with client.lock:
+                state = await client.read_state(discovery_info.device)
+            _LOGGER.debug("Connection test OK: %s", state)
+        finally:
+            await client.disconnect()
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: config_entries.ConfigEntry) -> "BerbelOptionsFlow":
+        return BerbelOptionsFlow()
+
+
+class BerbelOptionsFlow(config_entries.OptionsFlow):
+    """Options: whether to lower the hood automatically before starting the fan."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+        current = self.config_entry.options.get(CONF_AUTO_LOWER, DEFAULT_AUTO_LOWER)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema({vol.Required(CONF_AUTO_LOWER, default=current): bool}),
+        )

@@ -1,0 +1,10 @@
+press_button:
+  fields:
+    code:
+      required: true
+      example: 3
+      selector:
+        number:
+          min: 1
+          max: 255
+          mode: box

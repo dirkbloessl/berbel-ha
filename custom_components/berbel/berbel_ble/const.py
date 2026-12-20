@@ -1,42 +1,58 @@
-"""Constants for the Berbel BLE module."""
+"""BLE protocol constants for berbel Skyline hoods.
 
-# UUIDs for BLE characteristics
-READ_STATE = "F006F005-5745-4053-8043-62657262656C"
-READ_WRITE_LIGHT_BRIGHTNESS = "F006F006-5745-4053-8043-62657262656C"
-READ_WRITE_LIGHT_COLOR = "F006F007-5745-4053-8043-62657262656C"
-WRITE_COMMANDS = "F006F006-5745-4053-8043-62657262656C"  # For light and fan commands
+Source: https://github.com/tfohlmeister/berbel-remote/blob/main/REVERSE_ENGINEERING.md
+(decompiled de.berbel.plus app) and probing a Skyline Edge Base.
+"""
 
-# Constants for status parsing
-LIGHT_ON_MASK = 0x10
-FAN_LEVEL_1 = 0x10  # Byte 0 = 0x10 (correctly confirmed)
-FAN_LEVEL_2 = 0x01  # Byte 1 = 0x01 (corrected from 0x10)
-FAN_LEVEL_3 = 0x10  # Byte 1 = 0x10 (corrected from 0x18)
-FAN_LEVEL_4 = 0x19  # Unknown (no level 4 available)
-POSTRUN_MASK = 0x90
+_SUFFIX = "-5745-4053-8043-62657262656c"
 
-# Constants for Kelvin calculation
-MAX_KELVIN = 6500
-MIN_KELVIN = 2700
+CHAR_DEVICE_TYPE = "f006f001" + _SUFFIX  # ASCII model: <model>_<size>_BASE|PLAY_<variant>
+CHAR_BUTTON = "f006f004" + _SUFFIX       # write 00 <code>, then 00 00 (release)
+CHAR_STATUS = "f006f005" + _SUFFIX       # bitmask status frame (13 bytes on Skyline Edge)
+CHAR_SETTINGS = "f006f007" + _SUFFIX     # user settings; bytes 6/7/8 = colour temp cook/effect/ambient
+CHAR_STATE = "f006f006" + _SUFFIX        # whole hood state, READ ONLY: writing it can crash the hood
 
-# Base commands (31 bytes) for light control
-# Format: 01630000TTBB00000000000000000000000000000000000000000000000000
-# TT = Top light (position 8-9), BB = Bottom light (position 10-11)
-# ff = full brightness, 00 = off
+# Remote button codes (same vocabulary as the BFB 7bT remote)
+BTN_POWER = 0x01
+BTN_FAN_1 = 0x02
+BTN_FAN_2 = 0x03
+BTN_FAN_3 = 0x04
+BTN_FAN_POWER = 0x05
+BTN_EFFECT_LIGHT = 0x06   # "top" light (Effektbeleuchtung)
+BTN_RAISE = 0x09
+BTN_COOK_LIGHT = 0x0A     # "bottom" light (Kochfeld-Beleuchtung)
+BTN_FAVOURITE = 0x0B
+BTN_POSTRUN = 0x0C        # Leistungsstufe 0 / Nachlauf
+BTN_LOWER = 0x0D
 
-# Light commands - Individual
-CMD_LIGHT_TOP_ON = bytes.fromhex("0163000000ff00000000000000000000000000000000000000000000000000")
-CMD_LIGHT_TOP_OFF = bytes.fromhex("01630000000000000000000000000000000000000000000000000000000000")
-CMD_LIGHT_BOTTOM_ON = bytes.fromhex("01630000ff0000000000000000000000000000000000000000000000000000")
-CMD_LIGHT_BOTTOM_OFF = bytes.fromhex("01630000000000000000000000000000000000000000000000000000000000")
+FAN_LEVEL_BUTTONS = {1: BTN_FAN_1, 2: BTN_FAN_2, 3: BTN_FAN_3, 4: BTN_FAN_POWER}
 
-# Light commands - Both simultaneously
-CMD_BOTH_LIGHTS_ON = bytes.fromhex("01630000ffff00000000000000000000000000000000000000000000000000")
-CMD_BOTH_LIGHTS_OFF = bytes.fromhex("01630000000000000000000000000000000000000000000000000000000000")
+BUTTON_HOLD = 0.5  # seconds between press and release
 
-# Fan commands (31 bytes)
-# Format: 015800000000000000000000000000LL0000000000000000000000000000
-# LL = Fan level at position 30-31
-CMD_FAN_OFF = bytes.fromhex("01580000000000000000000000000000000000000000000000000000000000")
-CMD_FAN_LEVEL_1 = bytes.fromhex("01580000000000000000000000000000010000000000000000000000000000")
-CMD_FAN_LEVEL_2 = bytes.fromhex("01580000000000000000000000000000020000000000000000000000000000")
-CMD_FAN_LEVEL_3 = bytes.fromhex("01580000000000000000000000000000030000000000000000000000000000") 
+# Status frame bitmasks: (byte index, mask)
+ST_FAN_1 = (0, 0x10)
+ST_FAN_2 = (1, 0x01)
+ST_FAN_3 = (1, 0x10)
+ST_FAN_POWER = (2, 0x01)
+ST_EFFECT_LIGHT = (2, 0x10)
+ST_COOK_LIGHT = (4, 0x10)
+ST_MOVING_UP = (4, 0x01)
+ST_POSTRUN = (5, 0x90)    # both bits set
+ST_MOVING_DOWN = (6, 0x01)
+
+# f006f006 state frame (read only), verified on a Skyline Edge Base
+STATE_LIFT = 0               # 1 stopped, 3 up, 4 down, 5 slow up, 6 slow down
+LIFT_MOVING = (3, 4, 5, 6)
+STATE_POSITION = 1           # 0x00 top .. 0x56 bottom
+LIFT_BOTTOM = 0x56
+STATE_COOK_BRIGHTNESS = 4    # down lights
+STATE_EFFECT_BRIGHTNESS = 5  # effect / ambient light
+STATE_FAN = 16               # 0 off, 1-3, 4 power
+STATE_AFTERRUN = 17          # 1 while after-run is active
+
+# f006f007 settings frame (25 bytes): read, change one byte, write back whole
+SETTINGS_COOK_TEMP = 6       # 0 cold .. 250 warm
+SETTINGS_EFFECT_TEMP = 7
+TEMP_MAX = 250
+KELVIN_COLD = 6500
+KELVIN_WARM = 2700
