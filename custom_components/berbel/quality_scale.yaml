@@ -78,7 +78,10 @@ rules:
   reconfiguration-flow: done
   repair-issues:
     status: todo
-    comment: Planned for hood faults and filter warnings once their status bits are verified.
+    comment: >-
+      A repair issue tells the user to press the hood's Bluetooth button when it
+      stops advertising. Faults and filter warnings follow once their status bits
+      are verified.
   stale-devices:
     status: exempt
     comment: The single device is removed with its config entry.

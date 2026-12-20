@@ -22,6 +22,7 @@ from .models import BerbelState
 
 _LOGGER = logging.getLogger(__name__)
 
+RETRY_DELAY = 0.5
 IDLE_DISCONNECT = 20.0  # release the hood so the berbel app can connect in between
 
 
@@ -94,6 +95,8 @@ class BerbelClient:
                 if attempt + 1 >= attempts:
                     raise
                 _LOGGER.debug("Retrying after error: %r", err)
+                # e.g. BlueZ "InProgress" while the adapter is busy scanning
+                await asyncio.sleep(RETRY_DELAY)
             else:
                 self.release_after()
                 return result

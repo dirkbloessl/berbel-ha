@@ -16,8 +16,10 @@ from homeassistant.components.bluetooth import (
     BluetoothServiceInfoBleak,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .berbel_ble import BerbelClient, BerbelState
@@ -46,6 +48,7 @@ from .const import (
     FAN_START_TIMEOUT,
     LOWER_TIMEOUT,
     MAX_POLL_FAILURES,
+    NOT_ADVERTISING_REPAIR_DELAY,
     POLL_RELEASE,
     STATE_SETTLE,
     UPDATE_INTERVAL_ACTIVE,
@@ -76,6 +79,7 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
         self.client = BerbelClient(entry.title or DOMAIN)
         self._failures = 0
         self._active_until = 0.0
+        self._repair_timer: CALLBACK_TYPE | None = None
         self.hood_present = True
 
     @callback
@@ -96,12 +100,46 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
             )
         )
 
+    @property
+    def _issue_id(self) -> str:
+        return f"not_advertising_{self.config_entry.entry_id}"
+
     @callback
     def _async_unavailable(self, _info: BluetoothServiceInfoBleak) -> None:
         if self.hood_present:
             _LOGGER.info("berbel hood is not advertising any more, marking it unavailable")
             self.hood_present = False
             self.async_update_listeners()
+            # The hood can stop advertising for good until its Bluetooth button
+            # is pressed; tell the user if it stays away.
+            self._cancel_repair_timer()
+            self._repair_timer = async_call_later(
+                self.hass, NOT_ADVERTISING_REPAIR_DELAY, self._async_create_repair
+            )
+
+    @callback
+    def _async_create_repair(self, _now: object) -> None:
+        self._repair_timer = None
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            self._issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="not_advertising",
+            translation_placeholders={"name": self.config_entry.title},
+        )
+
+    @callback
+    def _cancel_repair_timer(self) -> None:
+        if self._repair_timer is not None:
+            self._repair_timer()
+            self._repair_timer = None
+
+    @callback
+    def async_clear_repair(self) -> None:
+        self._cancel_repair_timer()
+        ir.async_delete_issue(self.hass, DOMAIN, self._issue_id)
 
     @callback
     def _async_advertisement(
@@ -110,6 +148,7 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
         if not self.hood_present:
             _LOGGER.info("berbel hood is advertising again")
             self.hood_present = True
+            self.async_clear_repair()
             self.hass.async_create_task(self.async_request_refresh())
 
     @property
@@ -356,5 +395,6 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
         await self.async_press(BTN_LOWER)
 
     async def async_shutdown(self) -> None:
+        self.async_clear_repair()
         await super().async_shutdown()
         await self.client.disconnect()

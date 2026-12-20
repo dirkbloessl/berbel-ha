@@ -178,5 +178,11 @@
         "reconfigure_successful": "Szene gespeichert."
       }
     }
+  },
+  "issues": {
+    "not_advertising": {
+      "title": "berbel Haube {name} ist über Bluetooth nicht erreichbar",
+      "description": "Die Haube {name} hat seit 15 Minuten kein Bluetooth-Signal gesendet, daher kann Home Assistant sie nicht erreichen.\n\nDie Haube kann nach einiger Zeit aufhören, sich per Bluetooth zu melden. Drücke die **Bluetooth-Taste** an der Haube, um Bluetooth wieder einzuschalten; ein erneutes Koppeln ist nicht nötig. Achte außerdem darauf, dass die berbel App geschlossen ist und die Haube Strom hat.\n\nDiese Meldung verschwindet von selbst, sobald die Haube wieder erreichbar ist."
+    }
   }
 }

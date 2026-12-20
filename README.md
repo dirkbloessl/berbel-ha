@@ -156,7 +156,10 @@ not try to connect and shows the entities as unavailable.
 
 ## Troubleshooting
 
-- **"Not reachable over Bluetooth" or the entities are unavailable:** the hood is out of range or
+- **"Not reachable over Bluetooth" or the entities are unavailable:** the hood can stop sending
+  Bluetooth signals after a while. Press the **Bluetooth button** on the hood; no new pairing is
+  needed. If the hood stays silent for 15 minutes, Home Assistant shows a repair notice with this
+  hint, and the notice disappears when the hood is back. Other causes: the hood is out of range or
   switched off at the mains, or the berbel app is connected. Close the app, then check the hood under
   **Settings → System → Hardware → Bluetooth**. An ESPHome Bluetooth proxy near the kitchen helps
   with range.

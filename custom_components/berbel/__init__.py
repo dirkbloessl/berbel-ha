@@ -65,5 +65,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: BerbelConfigEntry) -> b
     """Unload a config entry and release the Bluetooth connection."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
+        entry.runtime_data.async_clear_repair()
         await entry.runtime_data.client.disconnect()
     return unload_ok

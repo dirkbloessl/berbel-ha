@@ -13,6 +13,7 @@ UPDATE_INTERVAL_IDLE: Final = 60  # seconds
 UPDATE_INTERVAL_ACTIVE: Final = 15  # fan or after-run running, lift moving
 ACTIVE_AFTER_COMMAND: Final = 120  # seconds of active polling after a command
 POLL_RELEASE: Final = 2.0  # seconds to keep the connection after a plain poll
+NOT_ADVERTISING_REPAIR_DELAY: Final = 15 * 60  # seconds before a repair issue
 MAX_POLL_FAILURES: Final = 3  # keep the last state for up to this many failed polls
 BERBEL_MANUFACTURER_ID: Final = 0x900C  # advertisement manufacturer data, as the berbel app filters
 SUPPORTED_NAME_PREFIXES: Final = ("SKE", "BERBEL")

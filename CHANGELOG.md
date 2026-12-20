@@ -26,6 +26,8 @@ so the fan works.
 - After-run binary sensor, and diagnostic sensors for lift position and movement.
 - Automatic discovery by berbel's Bluetooth manufacturer ID, reconfiguration flow,
   diagnostics download with redacted identifiers, availability from Bluetooth advertisements.
+- Repair notice when the hood stops advertising for 15 minutes, with the hint to press its
+  Bluetooth button; it clears itself when the hood is back.
 - English and German translations, icon translations.
 - Read-only capture script (`tools/berbel_capture.py`) and issue templates to add new models.
 - Marketplace packaging, brand images, CI (hassfest, Marketplace validation, ruff, mypy,
@@ -38,8 +40,9 @@ so the fan works.
 - Adaptive polling: every 60 s while idle, every 15 s while the fan, after-run or lift is
   active and for two minutes after a command. The connection is released quickly after
   plain polls, so the berbel app can still connect.
-- Bluetooth operations time out after 10 s, reads are retried once on a new connection, key
-  presses are never repeated and always released.
+- Bluetooth operations time out after 10 s, reads are retried once on a new connection after a
+  short pause (for example when the adapter is busy scanning), key presses are never repeated and
+  always released.
 - Requires Home Assistant 2026.9 or newer.
 
 ### Removed

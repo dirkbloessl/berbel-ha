@@ -178,5 +178,11 @@
         "reconfigure_successful": "Scene saved."
       }
     }
+  },
+  "issues": {
+    "not_advertising": {
+      "title": "berbel hood {name} is not reachable over Bluetooth",
+      "description": "The hood {name} has not sent any Bluetooth signal for 15 minutes, so Home Assistant cannot reach it.\n\nThe hood can stop advertising after a while. Press the **Bluetooth button** on the hood to switch Bluetooth on again; no new pairing is needed. Also make sure the berbel app is closed and the hood has power.\n\nThis message disappears by itself as soon as the hood is reachable again."
+    }
   }
 }
