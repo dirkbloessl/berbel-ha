@@ -1,3 +1,5 @@
+<img src="custom_components/berbel/brand/logo@2x.png" alt="berbel BLE" height="96">
+
 # berbel Skyline Edge - Home Assistant Integration
 
 A Home Assistant integration for **berbel Skyline Edge** range hoods over Bluetooth LE.
@@ -38,28 +40,30 @@ Key codes: `02`/`03`/`04`/`05` fan 1/2/3/P (hood must be lowered), `0C` after-ru
 
 ## 📋 Requirements
 
-- **Home Assistant**: 2023.1 or newer
+- **Home Assistant**: 2026.9 or newer
 - **Bluetooth**: Built-in Bluetooth or USB Bluetooth adapter
 - **Device**: Berbel Skyline Edge Base range hood
-- **Python**: 3.10 or newer
 
 ## 🚀 Installation
 
-### HACS (Recommended)
+### Marketplace (recommended)
 
-1. Open HACS in Home Assistant
-2. Click on "Integrations" 
-3. Click the three dots menu → "Custom repositories"
-4. Add this repository URL: `https://github.com/dirkbloessl/berbel-ha`
-5. Category: "Integration"
-6. Click "Add" and then "Install"
-7. Restart Home Assistant
+1. In Home Assistant, open **Settings → Marketplace**
+2. Open the menu → **Custom repositories**, add `https://github.com/tak289/berbel-ha` as type **Integration**
+3. Install **berbel hood (BLE)** and restart Home Assistant
 
-### Manual Installation
+Requires Home Assistant 2026.9 or newer. Updates are offered for tagged releases.
 
-1. Download the latest release from GitHub
-2. Extract the `custom_components/berbel` folder to your Home Assistant `custom_components` directory
+### Manual
+
+1. Download the latest release
+2. Copy `custom_components/berbel` into your Home Assistant `config/custom_components/` folder
 3. Restart Home Assistant
+
+### Migrating from dirkbloessl/berbel-ha
+
+Remove the old repository from the Marketplace first. This integration keeps the domain `berbel`
+and the unique IDs of the fan and lights, so existing entities and automations carry over.
 
 ## ⚙️ Configuration
 
@@ -208,3 +212,8 @@ pip install -r requirements_test.txt
 ruff check . && ruff format --check . && mypy custom_components/berbel
 pytest
 ```
+
+### Releasing
+
+Bump `version` in `custom_components/berbel/manifest.json`, merge, then push a tag `vX.Y.Z`
+(`vX.Y.Z-beta.N` for a pre-release). The release workflow checks that the tag matches the manifest.

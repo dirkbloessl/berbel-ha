@@ -10,18 +10,16 @@
     }
   ],
   "codeowners": [
-    "@dirkbloessl"
+    "@tak289"
   ],
   "config_flow": true,
   "dependencies": [
-    "bluetooth"
+    "bluetooth_adapters"
   ],
-  "documentation": "https://github.com/dirkbloessl/berbel-ha",
+  "documentation": "https://github.com/tak289/berbel-ha",
   "integration_type": "device",
-  "iot_class": "local_push",
-  "issue_tracker": "https://github.com/dirkbloessl/berbel-ha/issues",
-  "requirements": [
-    "bleak-retry-connector>=3.0.0"
-  ],
-  "version": "0.3.0"
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/tak289/berbel-ha/issues",
+  "requirements": [],
+  "version": "0.4.0"
 }
