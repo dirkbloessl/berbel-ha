@@ -5,21 +5,26 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.fan import FanEntity, FanEntityFeature
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util.percentage import percentage_to_ranged_value, ranged_value_to_percentage
 
-from .const import DOMAIN
+from .coordinator import BerbelConfigEntry
 from .entity import BerbelEntity
 
 SPEED_RANGE = (1, 4)  # 1, 2, 3, power
 
 
+# The coordinator serialises all Bluetooth traffic itself.
+PARALLEL_UPDATES = 0
+
+
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    entry: BerbelConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_entities([BerbelFan(hass.data[DOMAIN][entry.entry_id], "fan")])
+    async_add_entities([BerbelFan(entry.runtime_data, "fan")])
 
 
 class BerbelFan(BerbelEntity, FanEntity):

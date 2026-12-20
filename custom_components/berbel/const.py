@@ -18,3 +18,6 @@ FAN_START_TIMEOUT: Final = 15.0  # seconds to keep retrying the fan key
 LOWER_TIMEOUT: Final = 40.0  # lowering takes about 18 s
 FAN_RETRY_INTERVAL: Final = 2.0
 STATE_SETTLE: Final = 1.5  # seconds between a press and reading the result
+
+SERVICE_PRESS_BUTTON: Final = "press_button"
+ATTR_CODE: Final = "code"

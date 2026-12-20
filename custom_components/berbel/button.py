@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 from homeassistant.components.button import ButtonEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .berbel_ble.const import BTN_LOWER, BTN_RAISE
-from .const import DOMAIN
+from .coordinator import BerbelConfigEntry
 from .entity import BerbelEntity
 
 # key, button code, icon. Each lift key runs to the end position by itself.
@@ -18,10 +17,16 @@ BUTTONS = [
 ]
 
 
+# The coordinator serialises all Bluetooth traffic itself.
+PARALLEL_UPDATES = 0
+
+
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    entry: BerbelConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     async_add_entities(BerbelButton(coordinator, key, code, icon) for key, code, icon in BUTTONS)
 
 
