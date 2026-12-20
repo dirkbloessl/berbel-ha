@@ -72,11 +72,29 @@
       "name": "Fernbedienungstaste drücken",
       "description": "Sendet einen rohen Tastencode (z. B. 3 = Lüfterstufe 2).",
       "fields": {
+        "device_id": {
+          "name": "Gerät",
+          "description": "Die berbel Haube."
+        },
         "code": {
           "name": "Code",
           "description": "Tastencode 1-255"
         }
       }
+    }
+  },
+  "exceptions": {
+    "not_reachable": {
+      "message": "Die berbel Haube {address} ist per Bluetooth nicht erreichbar. Ist sie eingeschaltet und die berbel App getrennt?"
+    },
+    "update_failed": {
+      "message": "Die berbel Haube konnte nicht gelesen werden: {error}"
+    },
+    "command_failed": {
+      "message": "Die berbel Haube hat den Befehl nicht angenommen: {error}"
+    },
+    "invalid_device": {
+      "message": "Gerät {device_id} ist keine berbel Haube."
     }
   }
 }

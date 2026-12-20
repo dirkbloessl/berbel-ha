@@ -72,11 +72,29 @@
       "name": "Press remote button",
       "description": "Send a raw remote button code (e.g. 3 = fan level 2).",
       "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The berbel hood."
+        },
         "code": {
           "name": "Code",
           "description": "Button code 1-255"
         }
       }
+    }
+  },
+  "exceptions": {
+    "not_reachable": {
+      "message": "The berbel hood {address} is not reachable over Bluetooth. Is it powered and is the berbel app disconnected?"
+    },
+    "update_failed": {
+      "message": "Could not read the berbel hood: {error}"
+    },
+    "command_failed": {
+      "message": "The berbel hood did not accept the command: {error}"
+    },
+    "invalid_device": {
+      "message": "Device {device_id} is not a berbel hood."
     }
   }
 }

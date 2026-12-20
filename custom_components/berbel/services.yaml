@@ -1,5 +1,10 @@
 press_button:
   fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: berbel
     code:
       required: true
       example: 3

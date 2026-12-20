@@ -7,7 +7,9 @@ from datetime import timedelta
 import logging
 import time
 
+from bleak.backends.device import BLEDevice
 from homeassistant.components import bluetooth
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -35,27 +37,38 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
+type BerbelConfigEntry = ConfigEntry[BerbelCoordinator]
+
 
 class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
     """Polls the hood and serialises all commands on one BLE connection."""
 
-    def __init__(self, hass: HomeAssistant, address: str, name: str, auto_lower: bool) -> None:
+    config_entry: BerbelConfigEntry
+
+    def __init__(
+        self, hass: HomeAssistant, entry: BerbelConfigEntry, address: str, auto_lower: bool
+    ) -> None:
         super().__init__(
             hass,
             _LOGGER,
-            name=f"{DOMAIN}_{name}",
+            config_entry=entry,
+            name=f"{DOMAIN}_{address}",
             update_interval=timedelta(seconds=UPDATE_INTERVAL),
         )
         self.address = address
         self.auto_lower = auto_lower
         self.device_type: str | None = None
-        self.client = BerbelClient(name)
+        self.client = BerbelClient(entry.title or DOMAIN)
         self._failures = 0
 
-    def _ble_device(self):
+    def _ble_device(self) -> BLEDevice:
         device = bluetooth.async_ble_device_from_address(self.hass, self.address, connectable=True)
         if device is None:
-            raise HomeAssistantError(f"berbel hood {self.address} is not reachable over Bluetooth")
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="not_reachable",
+                translation_placeholders={"address": self.address},
+            )
         return device
 
     async def _async_update_data(self) -> BerbelState:
@@ -75,7 +88,11 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
             if self.data is not None and self._failures < 3:
                 _LOGGER.debug("Update failed (%d), keeping last state: %s", self._failures, err)
                 return self.data
-            raise UpdateFailed(f"Cannot read berbel hood: {err}") from err
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="update_failed",
+                translation_placeholders={"error": str(err)},
+            ) from err
         self._failures = 0
         return state
 
@@ -92,7 +109,11 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
         except HomeAssistantError:
             raise
         except Exception as err:
-            raise HomeAssistantError(f"berbel command failed: {err}") from err
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="command_failed",
+                translation_placeholders={"error": str(err)},
+            ) from err
         if state is not None:
             self.async_set_updated_data(state)
 

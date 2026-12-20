@@ -3,19 +3,23 @@
 from __future__ import annotations
 
 from homeassistant.components.sensor import SensorEntity, SensorStateClass
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import PERCENTAGE
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN
+from .coordinator import BerbelConfigEntry
 from .entity import BerbelEntity
+
+# The coordinator serialises all Bluetooth traffic itself.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    entry: BerbelConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_entities([BerbelLiftPosition(hass.data[DOMAIN][entry.entry_id], "lift_position")])
+    async_add_entities([BerbelLiftPosition(entry.runtime_data, "lift_position")])
 
 
 class BerbelLiftPosition(BerbelEntity, SensorEntity):
