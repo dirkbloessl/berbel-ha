@@ -1,8 +1,10 @@
 """Entity behaviour: services map to the right coordinator calls."""
 
+import time
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.core import HomeAssistant
+import pytest
 
 from custom_components.berbel.berbel_ble.models import BerbelState
 from custom_components.berbel.scene_model import kelvin_to_raw
@@ -134,3 +136,30 @@ async def test_brightness_action_reaches_the_coordinator(
         dim.assert_awaited_once_with(True, 255)
         await coordinator.async_set_light_brightness(False, 1)
         dim.assert_awaited_with(False, 130)  # the hood dims no lower
+
+
+@pytest.mark.parametrize("expected_lingering_timers", [True])
+async def test_slider_holds_the_chosen_brightness(
+    hass: HomeAssistant, mock_hood: AsyncMock
+) -> None:
+    entry = await setup_hood(hass)
+    coordinator = entry.runtime_data
+    coordinator.async_set_updated_data(BerbelState(light_bottom_on=True, brightness_bottom=255))
+    await hass.async_block_till_done()
+    seen: list[int | None] = []
+
+    async def dim(_top: bool, _brightness: int) -> None:
+        # The hood reports an intermediate value while the key is held.
+        coordinator.async_set_updated_data(BerbelState(light_bottom_on=True, brightness_bottom=200))
+        await hass.async_block_till_done()
+        seen.append(hass.states.get(DOWN).attributes["brightness"])
+
+    with patch.object(coordinator, "async_set_light_brightness", side_effect=dim):
+        await call(hass, "light", "turn_on", DOWN, brightness=150)
+    assert seen == [150]
+    assert hass.states.get(DOWN).attributes["brightness"] == 150  # still held
+    with patch("custom_components.berbel.light.time.monotonic", return_value=time.monotonic() + 60):
+        light = hass.data["light"].get_entity(DOWN)
+        light._release_wanted()
+        await hass.async_block_till_done()
+    assert hass.states.get(DOWN).attributes["brightness"] == 200

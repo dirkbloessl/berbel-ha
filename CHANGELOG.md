@@ -10,11 +10,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-21
+
 ### Changed
 
-- New icon and logo showing a flat ceiling hood with a light strip and ambient light all around, with
-  dark-mode variants.
-- The integration is now called just "berbel" in Home Assistant and HACS.
+- New icon and logo: a ceiling hood with a light band all around, on a dark tile, without text.
+
+### Fixed
+
+- The brightness slider keeps the chosen value while the hood dims, and for a few seconds after,
+  instead of jumping back to intermediate values.
 
 ## [1.1.0] - 2026-12-21
 
@@ -82,6 +87,7 @@ First release of this fork. It replaces the original control method, so the fan 
 
 Original integration by [dirkbloessl](https://github.com/dirkbloessl/berbel-ha).
 
-[Unreleased]: https://github.com/tak289/berbel-ha/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/tak289/berbel-ha/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/tak289/berbel-ha/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/tak289/berbel-ha/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/tak289/berbel-ha/releases/tag/v1.0.0
