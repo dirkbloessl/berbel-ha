@@ -10,8 +10,12 @@ import pytest
 
 from custom_components.berbel import coordinator as coord_mod
 from custom_components.berbel.berbel_ble.models import BerbelState
-from custom_components.berbel.scene_model import DEFAULT_SCENES, HoodScene
-from custom_components.berbel.scene_model import kelvin_to_raw, raw_to_kelvin
+from custom_components.berbel.scene_model import (
+    DEFAULT_SCENES,
+    HoodScene,
+    kelvin_to_raw,
+    raw_to_kelvin,
+)
 
 
 class FakeHood:
