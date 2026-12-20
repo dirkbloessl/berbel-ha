@@ -95,7 +95,7 @@
   "services": {
     "press_button": {
       "name": "Fernbedienungstaste drücken",
-      "description": "Sendet einen rohen Tastencode (z. B. 3 = Lüfterstufe 2).",
+      "description": "Drückt eine Taste der berbel Fernbedienung an einer Haube.",
       "fields": {
         "device_id": {
           "name": "Gerät",
@@ -103,7 +103,15 @@
         },
         "code": {
           "name": "Code",
-          "description": "Tastencode 1-255"
+          "description": "Roher Tastencode (für Fortgeschrittene), statt einer Taste."
+        },
+        "key": {
+          "name": "Taste",
+          "description": "Die zu drückende Taste."
+        },
+        "hold": {
+          "name": "Haltedauer",
+          "description": "Wie lange die Taste gehalten wird, für Funktionen mit langem Druck."
         }
       }
     }
@@ -156,6 +164,21 @@
         "keep": "Unverändert",
         "on": "An",
         "off": "Aus"
+      }
+    },
+    "key": {
+      "options": {
+        "power": "Ein/Aus",
+        "fan_1": "Lüfterstufe 1",
+        "fan_2": "Lüfterstufe 2",
+        "fan_3": "Lüfterstufe 3",
+        "fan_power": "Lüfterstufe Power",
+        "after_run": "Nachlauf / Stufe 0",
+        "ambient_light": "Ambientelicht",
+        "down_light": "Downlight",
+        "raise": "Haube hochfahren",
+        "lower": "Haube absenken",
+        "favourite": "Favorit"
       }
     }
   },

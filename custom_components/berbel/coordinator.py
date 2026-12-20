@@ -155,9 +155,12 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
         self.hood_present = True
         return state
 
-    async def _press_and_read(self, code: int) -> BerbelState:
+    async def _press_and_read(self, code: int, hold: float | None = None) -> BerbelState:
         ble = self._ble_device()
-        await self.client.press(ble, code)
+        if hold is None:
+            await self.client.press(ble, code)
+        else:
+            await self.client.press(ble, code, hold)
         await asyncio.sleep(STATE_SETTLE)
         return await self.client.read_state(ble)
 
@@ -315,8 +318,8 @@ class BerbelCoordinator(DataUpdateCoordinator[BerbelState]):
 
         await self._command(run)
 
-    async def async_press(self, code: int) -> None:
-        await self._command(lambda: self._press_and_read(code))
+    async def async_press(self, code: int, hold: float | None = None) -> None:
+        await self._command(lambda: self._press_and_read(code, hold))
 
     async def async_raise(self) -> None:
         await self.async_press(BTN_RAISE)

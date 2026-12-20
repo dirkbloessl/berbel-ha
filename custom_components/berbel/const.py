@@ -28,3 +28,5 @@ STATE_SETTLE: Final = 1.5  # seconds between a press and reading the result
 
 SERVICE_PRESS_BUTTON: Final = "press_button"
 ATTR_CODE: Final = "code"
+ATTR_KEY: Final = "key"
+ATTR_HOLD: Final = "hold"

@@ -12,7 +12,15 @@ from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 import probatio as vol
 
-from .const import ATTR_CODE, CONF_SCENES_CREATED, DOMAIN, SERVICE_PRESS_BUTTON
+from .berbel_ble.const import BUTTON_HOLD, KEYS
+from .const import (
+    ATTR_CODE,
+    ATTR_HOLD,
+    ATTR_KEY,
+    CONF_SCENES_CREATED,
+    DOMAIN,
+    SERVICE_PRESS_BUTTON,
+)
 from .coordinator import BerbelConfigEntry, BerbelCoordinator
 from .scene_model import DEFAULT_SCENES, SUBENTRY_SCENE
 
@@ -28,11 +36,18 @@ PLATFORMS = [
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-PRESS_SCHEMA = vol.Schema(
-    {
-        vol.Required("device_id"): cv.string,
-        vol.Required(ATTR_CODE): vol.All(vol.Coerce(int), vol.Range(min=1, max=0xFF)),
-    }
+PRESS_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            vol.Required("device_id"): cv.string,
+            vol.Exclusive(ATTR_KEY, "key"): vol.In(KEYS),
+            vol.Exclusive(ATTR_CODE, "key"): vol.All(vol.Coerce(int), vol.Range(min=1, max=0xFF)),
+            vol.Optional(ATTR_HOLD, default=BUTTON_HOLD): vol.All(
+                vol.Coerce(float), vol.Range(min=0.1, max=10)
+            ),
+        }
+    ),
+    cv.has_at_least_one_key(ATTR_KEY, ATTR_CODE),
 )
 
 
@@ -41,7 +56,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     async def press_button(call: ServiceCall) -> None:
         coordinator = _coordinator_for_device(hass, call.data["device_id"])
-        await coordinator.async_press(call.data[ATTR_CODE])
+        code = KEYS[call.data[ATTR_KEY]] if ATTR_KEY in call.data else call.data[ATTR_CODE]
+        await coordinator.async_press(code, call.data[ATTR_HOLD])
 
     hass.services.async_register(DOMAIN, SERVICE_PRESS_BUTTON, press_button, schema=PRESS_SCHEMA)
     return True

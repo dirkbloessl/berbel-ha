@@ -25,6 +25,22 @@ BTN_FAVOURITE = 0x0B
 BTN_POSTRUN = 0x0C  # Leistungsstufe 0 / Nachlauf
 BTN_LOWER = 0x0D
 
+# Named keys for the press_button service; verified on a Skyline Edge Base
+# unless noted (favourite and power: remote manual / app only).
+KEYS = {
+    "power": BTN_POWER,
+    "fan_1": BTN_FAN_1,
+    "fan_2": BTN_FAN_2,
+    "fan_3": BTN_FAN_3,
+    "fan_power": BTN_FAN_POWER,
+    "after_run": BTN_POSTRUN,
+    "ambient_light": BTN_EFFECT_LIGHT,
+    "down_light": BTN_COOK_LIGHT,
+    "raise": BTN_RAISE,
+    "lower": BTN_LOWER,
+    "favourite": BTN_FAVOURITE,
+}
+
 FAN_LEVEL_BUTTONS = {1: BTN_FAN_1, 2: BTN_FAN_2, 3: BTN_FAN_3, 4: BTN_FAN_POWER}
 
 BUTTON_HOLD = 0.5  # seconds between press and release
