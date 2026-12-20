@@ -84,6 +84,9 @@
     "sensor": {
       "lift_position": {
         "name": "Lift position"
+      },
+      "filter_saturation": {
+        "name": "Filter saturation"
       }
     },
     "cover": {

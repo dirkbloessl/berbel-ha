@@ -37,6 +37,7 @@ were verified on a Skyline Edge Base.
 | **Lift** (cover) | Open = all the way up, close = all the way down into the working position, with position and opening/closing state |
 | **Scenes** | Your own combinations of lift, fan and lights, one `scene` entity each, see [Scenes](#scenes) |
 | **After-run** (binary sensor) | On while the hood is in after-run |
+| **Filter saturation** | How full the odour filter is, in %, as the hood reports it (0 % = clean) |
 | *Lift position, Lift moving* | Diagnostic sensors, disabled by default |
 | *Raise hood, Lower hood* | Buttons for the lift keys, disabled by default (the cover replaces them) |
 
@@ -153,7 +154,8 @@ not try to connect and shows the entities as unavailable.
 - Brightness cannot be dimmed from Home Assistant; the lights are on/off with colour temperature.
 - Power, favourite and the other keys of the remote are not available, because their effect is not
   verified.
-- Filter (Permalyt) status and fault messages are not shown yet.
+- Fault messages are not shown yet, because no fault has been captured so far. The filter
+  saturation value follows the published protocol notes and has only been seen at 0 %.
 
 ## Troubleshooting
 

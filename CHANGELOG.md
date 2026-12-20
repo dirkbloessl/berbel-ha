@@ -24,7 +24,8 @@ so the fan works.
   fan; switching off runs fan, hood up, lights.
 - Options for the fan start level, the colour temperatures used when switching lights on, and
   automatic lowering.
-- After-run binary sensor, and diagnostic sensors for lift position and movement.
+- After-run binary sensor, filter saturation sensor, and diagnostic sensors for lift position
+  and movement.
 - Automatic discovery by berbel's Bluetooth manufacturer ID, reconfiguration flow,
   diagnostics download with redacted identifiers, availability from Bluetooth advertisements.
 - Repair notice when the hood stops advertising for 15 minutes, with the hint to press its
