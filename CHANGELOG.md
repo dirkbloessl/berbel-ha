@@ -10,8 +10,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-Planned as 1.0.0, the first release of this fork. It replaces the original control method,
-so the fan works.
+## [1.0.0] - 2026-12-20
+
+First release of this fork. It replaces the original control method, so the fan works.
 
 ### Added
 
@@ -56,4 +57,5 @@ so the fan works.
 
 Original integration by [dirkbloessl](https://github.com/dirkbloessl/berbel-ha).
 
-[Unreleased]: https://github.com/tak289/berbel-ha/commits/main
+[Unreleased]: https://github.com/tak289/berbel-ha/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/tak289/berbel-ha/releases/tag/v1.0.0
