@@ -38,6 +38,30 @@ def _bit(frame: bytes, field: tuple[int, int], all_bits: bool = False) -> bool:
     return frame[idx] & mask != 0
 
 
+def parse_device_type(raw: bytes) -> str:
+    """Join the NUL-padded fields of f006f001 into one string.
+
+    The hood sends fixed-width fields, each padded with NULs, for example
+    ``MODEL_X`` + NULs, ``_090_PLAY`` + NULs, ``_ABC``; this gives ``MODEL_X_090_PLAY_ABC``.
+    """
+    parts = [p.decode(errors="replace").strip(" _") for p in raw.split(b"\0")]
+    return "_".join(p for p in parts if p)
+
+
+def model_name(device_type: str) -> str | None:
+    """A readable model, e.g. ``SKYLINE_EDGE_090_BASE_X`` -> ``Skyline Edge Base``.
+
+    The words before the size are the model, the word after it the line (Base or Play). Returns
+    None when the string has no size.
+    """
+    tokens = device_type.split("_")
+    for i, token in enumerate(tokens):
+        if token.isdigit() and i > 0:
+            words = tokens[:i] + tokens[i + 1 : i + 2]
+            return " ".join(w.capitalize() for w in words)
+    return None
+
+
 @dataclasses.dataclass
 class BerbelState:
     """Decoded hood state."""

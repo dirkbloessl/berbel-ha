@@ -5,6 +5,7 @@ from __future__ import annotations
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .berbel_ble.models import model_name
 from .const import DOMAIN, MANUFACTURER
 from .coordinator import BerbelCoordinator
 
@@ -20,7 +21,8 @@ class BerbelEntity(CoordinatorEntity[BerbelCoordinator]):
             identifiers={(DOMAIN, coordinator.address)},
             connections={(CONNECTION_BLUETOOTH, coordinator.address)},
             manufacturer=MANUFACTURER,
-            model=coordinator.device_type or "Skyline Edge",
+            model=model_name(coordinator.device_type or "") or "Skyline Edge",
+            model_id=coordinator.device_type or None,
             name="berbel hood",
         )
 

@@ -16,6 +16,7 @@ from custom_components.berbel.berbel_ble.const import (
     CHAR_STATE,
     CHAR_STATUS,
 )
+from custom_components.berbel.berbel_ble.models import model_name, parse_device_type
 
 from . import HOOD_ADDRESS
 
@@ -245,3 +246,17 @@ async def test_own_disconnect_is_not_reported(bleak: MagicMock) -> None:
     await client.disconnect()
     callback(bleak)
     assert dropped == []
+
+
+def test_parse_device_type_joins_padded_fields() -> None:
+    raw = b"MODEL_X" + b"\0" * 13 + b"_090_PLAY" + b"\0" * 3 + b"_ABC"
+    assert parse_device_type(raw) == "MODEL_X_090_PLAY_ABC"
+    assert parse_device_type(b"MODEL_X\0\0\0") == "MODEL_X"
+    assert parse_device_type(b"") == ""
+
+
+def test_model_name() -> None:
+    assert model_name("SKYLINE_EDGE_090_BASE_ABC") == "Skyline Edge Base"
+    assert model_name("MODEL_X_090_PLAY") == "Model X Play"
+    assert model_name("MODEL_X") is None
+    assert model_name("") is None
