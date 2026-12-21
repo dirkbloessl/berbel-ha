@@ -10,6 +10,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-21
+
+### Fixed
+
+- The device shows its full model, for example "Skyline Edge Base", with the hood's whole type
+  string as model ID. Before, the type was cut off at the first field.
+- README: the supported devices table lists brightness for the lights.
+
 ## [1.1.2] - 2026-12-21
 
 ### Changed
@@ -94,7 +102,8 @@ First release of this fork. It replaces the original control method, so the fan 
 
 Original integration by [dirkbloessl](https://github.com/dirkbloessl/berbel-ha).
 
-[Unreleased]: https://github.com/tak289/berbel-ha/compare/v1.1.2...HEAD
+[Unreleased]: https://github.com/tak289/berbel-ha/compare/v1.1.3...HEAD
+[1.1.3]: https://github.com/tak289/berbel-ha/compare/v1.1.2...v1.1.3
 [1.1.2]: https://github.com/tak289/berbel-ha/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/tak289/berbel-ha/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/tak289/berbel-ha/compare/v1.0.0...v1.1.0

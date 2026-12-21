@@ -43,7 +43,7 @@ All UUIDs end in `-5745-4053-8043-62657262656c`.
 
 | UUID prefix | Name | Access | Use |
 |---|---|---|---|
-| `f006f001` | Device type | read | ASCII model string, `<model>_<size>_BASE\|PLAY_<variant>`, NUL-padded |
+| `f006f001` | Device type | read | ASCII model string in fixed, NUL-padded fields, see below |
 | `f006f004` | Key | write with response | remote key presses |
 | `f006f005` | Status | read, indicate | bitmask frame, fallback when `f006f006` cannot be read |
 | `f006f006` | State | read, indicate, **never write** | whole hood state, preferred source |
@@ -53,6 +53,14 @@ All UUIDs end in `-5745-4053-8043-62657262656c`.
 every change within a second, whether it comes from the panel, the remote or a key press over
 Bluetooth, including each step of the lift position (**hood**). It also repeats unchanged frames
 every few seconds. The remote keeps working while another device is connected (**hood**).
+
+## Device type (`f006f001`)
+
+36 bytes on a Skyline Edge, in three fixed fields, each padded with NULs (**hood**): the model
+(20 bytes, for example `MODEL_X`), the size and line (12 bytes, for example `_090_PLAY`), and a
+variant (4 bytes, for example `_ABC`). Joined without the padding this gives `MODEL_X_090_PLAY_ABC`.
+The integration shows the model and line as the device model (`Model X Play`) and the joined string
+as the model ID. What the variant means is **open**.
 
 ## Key presses (`f006f004`)
 

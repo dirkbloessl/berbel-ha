@@ -20,7 +20,7 @@ from .const import (
     CHAR_STATUS,
     GATT_TIMEOUT,
 )
-from .models import BerbelState
+from .models import BerbelState, parse_device_type
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -192,7 +192,7 @@ class BerbelClient:
     async def read_device_type(self, ble_device: BLEDevice) -> str:
         async def _read(client: BleakClient) -> str:
             raw = await self._read(client, CHAR_DEVICE_TYPE)
-            return raw.split(b"\0")[0].decode(errors="replace").strip()
+            return parse_device_type(raw)
 
         return await self._run(ble_device, _read)
 

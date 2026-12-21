@@ -18,7 +18,7 @@ locally, with no cloud and no extra hardware beyond a Bluetooth adapter or an ES
 
 | Hood | Status | Fan | Lights | Lift |
 |---|---|---|---|---|
-| Skyline Edge Base | **Supported**, tested | ✓ | ✓ down light and ambient light, colour temperature | ✓ |
+| Skyline Edge Base | **Supported**, tested | ✓ | ✓ down light and ambient light, brightness and colour temperature | ✓ |
 | Skyline Edge Play | Not confirmed yet; same device family as the Base, so it most likely works | ? | ? | ? |
 | Other berbel hoods that work with the berbel app, such as Skyline Frame or hoods with sound | Not supported yet | | | |
 
