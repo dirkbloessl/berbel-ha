@@ -102,9 +102,9 @@ First release of this fork. It replaces the original control method, so the fan 
 
 Original integration by [dirkbloessl](https://github.com/dirkbloessl/berbel-ha).
 
-[Unreleased]: https://github.com/tak289/berbel-ha/compare/v1.1.3...HEAD
-[1.1.3]: https://github.com/tak289/berbel-ha/compare/v1.1.2...v1.1.3
-[1.1.2]: https://github.com/tak289/berbel-ha/compare/v1.1.1...v1.1.2
-[1.1.1]: https://github.com/tak289/berbel-ha/compare/v1.1.0...v1.1.1
-[1.1.0]: https://github.com/tak289/berbel-ha/compare/v1.0.0...v1.1.0
-[1.0.0]: https://github.com/tak289/berbel-ha/releases/tag/v1.0.0
+[Unreleased]: https://github.com/dirkbloessl/berbel-ha/compare/v1.1.3...HEAD
+[1.1.3]: https://github.com/dirkbloessl/berbel-ha/compare/v1.1.2...v1.1.3
+[1.1.2]: https://github.com/dirkbloessl/berbel-ha/compare/v1.1.1...v1.1.2
+[1.1.1]: https://github.com/dirkbloessl/berbel-ha/compare/v1.1.0...v1.1.1
+[1.1.0]: https://github.com/dirkbloessl/berbel-ha/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/dirkbloessl/berbel-ha/releases/tag/v1.0.0

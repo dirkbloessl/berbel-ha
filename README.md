@@ -2,8 +2,8 @@
 
 # berbel hood (BLE) for Home Assistant
 
-[![Validate](https://github.com/tak289/berbel-ha/actions/workflows/validate.yml/badge.svg)](https://github.com/tak289/berbel-ha/actions/workflows/validate.yml)
-[![Tests](https://github.com/tak289/berbel-ha/actions/workflows/tests.yml/badge.svg)](https://github.com/tak289/berbel-ha/actions/workflows/tests.yml)
+[![Validate](https://github.com/dirkbloessl/berbel-ha/actions/workflows/validate.yml/badge.svg)](https://github.com/dirkbloessl/berbel-ha/actions/workflows/validate.yml)
+[![Tests](https://github.com/dirkbloessl/berbel-ha/actions/workflows/tests.yml/badge.svg)](https://github.com/dirkbloessl/berbel-ha/actions/workflows/tests.yml)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.9%2B-41BDF5)
 
 Control a **berbel Skyline Edge** range hood from Home Assistant over Bluetooth. You get the fan, both
@@ -64,7 +64,7 @@ Plus a diagnostics download, and English and German translations.
 ### Marketplace (recommended)
 
 1. In Home Assistant open **Settings → Marketplace**.
-2. Open the menu (⋮) → **Custom repositories**, add `https://github.com/tak289/berbel-ha`,
+2. Open the menu (⋮) → **Custom repositories**, add `https://github.com/dirkbloessl/berbel-ha`,
    type **Integration**.
 3. Search for **berbel hood (BLE)**, install it and restart Home Assistant.
 
@@ -72,7 +72,7 @@ Updates are offered for every tagged release.
 
 ### Manual
 
-1. Download the latest [release](https://github.com/tak289/berbel-ha/releases).
+1. Download the latest [release](https://github.com/dirkbloessl/berbel-ha/releases).
 2. Copy `custom_components/berbel` into the `custom_components` folder of your Home Assistant
    configuration.
 3. Restart Home Assistant.
@@ -212,7 +212,7 @@ never writes, so it cannot change or damage anything.
 
    ```bash
    python3 -m pip install bleak
-   curl -O https://raw.githubusercontent.com/tak289/berbel-ha/main/tools/berbel_capture.py
+   curl -O https://raw.githubusercontent.com/dirkbloessl/berbel-ha/main/tools/berbel_capture.py
    python3 berbel_capture.py scan
    python3 berbel_capture.py capture --device 1 --watch 180
    ```
@@ -221,7 +221,7 @@ never writes, so it cannot change or damage anything.
    each light, the lift, special features such as sound or colours) and type a short note with
    Enter each time, for example `fan 2` or `light on`.
 4. Open `berbel-capture.json`, check it, and attach it to a
-   [New hood model](https://github.com/tak289/berbel-ha/issues/new?template=new_model.yml) issue
+   [New hood model](https://github.com/dirkbloessl/berbel-ha/issues/new?template=new_model.yml) issue
    together with the exact model name.
 
 The script replaces the Bluetooth address, removes serial numbers and masks any bytes equal to the

@@ -18,10 +18,10 @@
   "dependencies": [
     "bluetooth_adapters"
   ],
-  "documentation": "https://github.com/tak289/berbel-ha",
+  "documentation": "https://github.com/dirkbloessl/berbel-ha",
   "integration_type": "device",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/tak289/berbel-ha/issues",
+  "issue_tracker": "https://github.com/dirkbloessl/berbel-ha/issues",
   "requirements": [],
   "version": "1.1.3"
 }
