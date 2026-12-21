@@ -1,0 +1,44 @@
+name: Bug report
+description: Something does not work with a supported hood.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Please never post Bluetooth addresses, raw captures or other personal details.
+        The diagnostics download on the device page removes them for you.
+  - type: input
+    id: model
+    attributes:
+      label: Hood model
+      placeholder: Skyline Edge Base
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Integration and Home Assistant version
+      placeholder: 1.0.0 on Home Assistant 2026.12.0
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Bluetooth connection
+      options:
+        - Local Bluetooth adapter
+        - ESPHome Bluetooth proxy
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics and debug log
+      description: Attach the diagnostics file and the debug log for the time of the problem.

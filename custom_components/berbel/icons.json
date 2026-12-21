@@ -1,0 +1,35 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "postrun": {
+        "default": "mdi:fan-clock",
+        "state": {
+          "off": "mdi:fan-off"
+        }
+      }
+    },
+    "fan": {
+      "fan": {
+        "default": "mdi:fan",
+        "state_attributes": {
+          "preset_mode": {
+            "default": "mdi:fan",
+            "state": {
+              "after_run": "mdi:fan-clock"
+            }
+          }
+        }
+      }
+    },
+    "scene": {
+      "hood_scene": {
+        "default": "mdi:stove"
+      }
+    },
+    "sensor": {
+      "filter_saturation": {
+        "default": "mdi:air-filter"
+      }
+    }
+  }
+}

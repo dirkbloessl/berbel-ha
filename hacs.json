@@ -1,5 +1,5 @@
 {
-  "name": "Berbel Skyline Edge Base",
-  "homeassistant": "2025.7.1",
+  "name": "berbel hood (BLE)",
+  "homeassistant": "2026.9.0",
   "render_readme": true
-} 
+}

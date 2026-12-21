@@ -1,574 +1,223 @@
-"""BLE client for the Berbel BLE module."""
+"""BLE client for berbel hoods: sends remote button presses, reads status."""
 
 from __future__ import annotations
-import asyncio
-import logging
-from typing import Optional
-from bleak import BleakClient, BleakError
-from bleak.backends.device import BLEDevice
-from bleak_retry_connector import establish_connection
 
-from .const import *
-from .models import BerbelDevice
-from .parser import BerbelBluetoothDeviceParser
-from .commands import (
-    create_light_brightness_command_from_percentage,
-    validate_command_length,
-    LightCommands,
-    FanCommands
+import asyncio
+from collections.abc import Callable
+import logging
+
+from bleak import BleakClient
+from bleak.backends.characteristic import BleakGATTCharacteristic
+from bleak.backends.device import BLEDevice
+from bleak_retry_connector import BleakClientWithServiceCache, establish_connection
+
+from .const import (
+    BUTTON_HOLD,
+    CHAR_BUTTON,
+    CHAR_DEVICE_TYPE,
+    CHAR_SETTINGS,
+    CHAR_STATE,
+    CHAR_STATUS,
+    GATT_TIMEOUT,
 )
+from .models import BerbelState, parse_device_type
 
 _LOGGER = logging.getLogger(__name__)
 
-# Byte positions for color changes
-COLOR_BOTTOM_BYTE = 6
-COLOR_TOP_BYTE = 7
-
-# Connection Pool Settings
-CONNECTION_TIMEOUT = 20.0  # Keep connection open for 20 seconds for regular updates
-COMMAND_DELAY = 0.1  # Short pause between commands
+RETRY_DELAY = 0.5
+IDLE_DISCONNECT = 20.0  # release the hood so the berbel app can connect in between
+# The hood indicates changes on these, whatever caused them (panel, remote, app, us).
+NOTIFY_CHARS = (CHAR_STATUS, CHAR_STATE, CHAR_SETTINGS)
 
 
-class BerbelBluetoothDeviceData:
-    """BLE client for Berbel range hoods with optimized connection management."""
+class BerbelClient:
+    """Holds one BLE connection to a hood and releases it when idle.
 
-    def __init__(self, logger: logging.Logger = None):
-        self.logger = logger or _LOGGER
-        self._active_client: Optional[BleakClient] = None
-        self._active_device: Optional[BLEDevice] = None
-        self._connection_timeout_handle: Optional[asyncio.Handle] = None
-        self._connection_lock = asyncio.Lock()
-        self._disconnect_pending = False
+    Callers must hold ``lock`` around a sequence of calls.
+    """
 
-    async def _ensure_connection(self, ble_device: BLEDevice) -> BleakClient:
-        """Ensures an active BLE connection exists or establishes one."""
-        # Check if we already have a valid connection to the same device
-        if (self._active_client and 
-            self._active_client.is_connected and 
-            self._active_device and 
-            self._active_device.address == ble_device.address and
-            not self._disconnect_pending):
-            
-            self.logger.debug("BLE-Client: Using existing connection")
-            # Extend timeout
-            self._schedule_disconnect()
-            return self._active_client
-        
-        # Disconnect old connection if present
-        if self._active_client:
-            self.logger.debug("BLE-Client: Disconnecting old connection")
-            await self._disconnect_internal()
-        
-        # Establish new connection
-        self.logger.debug("BLE-Client: Establishing new connection...")
-        client = await establish_connection(BleakClient, ble_device, ble_device.address)
-        
-        self._active_client = client
-        self._active_device = ble_device
-        self._disconnect_pending = False
-        
-        # Schedule auto-disconnect after timeout
-        self._schedule_disconnect()
-        
-        self.logger.debug("BLE-Client: New connection established and cached")
-        return client
+    def __init__(self, name: str) -> None:
+        self._name = name
+        self._client: BleakClient | None = None
+        self._idle: asyncio.TimerHandle | None = None
+        self._idle_task: asyncio.Task[None] | None = None
+        self.lock = asyncio.Lock()
+        # Last frame seen per characteristic, from reads and indications.
+        self._frames: dict[str, bytes] = {}
+        # Called with the decoded state whenever the hood indicates a change.
+        self.on_state: Callable[[BerbelState], None] | None = None
+        # Called when the connection drops without us closing it.
+        self.on_disconnect: Callable[[], None] | None = None
+        # Keep the connection open for live updates; blocks the berbel app.
+        self.keep_connected = False
 
-    def _schedule_disconnect(self):
-        """Schedules automatic disconnection after timeout."""
-        if self._connection_timeout_handle:
-            self._connection_timeout_handle.cancel()
-        
-        def disconnect_callback():
-            """Callback for automatic disconnection."""
-            if not self._disconnect_pending:
-                self._disconnect_pending = True
-                asyncio.create_task(self._disconnect_internal())
-        
-        loop = asyncio.get_event_loop()
-        self._connection_timeout_handle = loop.call_later(
-            CONNECTION_TIMEOUT, 
-            disconnect_callback
-        )
+    @property
+    def connected(self) -> bool:
+        return self._client is not None and self._client.is_connected
 
-    async def _disconnect_internal(self):
-        """Disconnects the internal connection."""
-        if self._connection_timeout_handle:
-            self._connection_timeout_handle.cancel()
-            self._connection_timeout_handle = None
-        
-        if self._active_client:
-            try:
-                await self._active_client.disconnect()
-                self.logger.debug("BLE-Client: Connection disconnected")
-            except Exception as e:
-                self.logger.debug(f"BLE-Client: Error during disconnect: {e}")
-            finally:
-                self._active_client = None
-                self._active_device = None
-                self._disconnect_pending = False
-
-    async def _get_status(self, client: BleakClient, device: BerbelDevice) -> BerbelDevice:
-        """Reads status data from BLE device and updates the device object."""
-        try:
-            status = await client.read_gatt_char(READ_STATE)
-            brightness = await client.read_gatt_char(READ_WRITE_LIGHT_BRIGHTNESS)
-            colors = await client.read_gatt_char(READ_WRITE_LIGHT_COLOR)
-            
-            self.logger.debug("Status data received:")
-            self.logger.debug(f"Status: {status.hex()}")
-            self.logger.debug(f"Brightness: {brightness.hex()}")
-            self.logger.debug(f"Colors: {colors.hex()}")
-
-            data = BerbelBluetoothDeviceParser.parse_status(status, brightness, colors)
-            
-            # Simple assignment of parsed data
-            for key, value in data.items():
-                setattr(device, key, value)
-
-            self.logger.info(
-                f"Device Status: Fan={device.fan_level}, Postrun={device.fan_postrun_active}, "
-                f"Top Light={device.light_top_on}({device.light_top_brightness}%, {device.light_top_color_kelvin}K), "
-                f"Bottom Light={device.light_bottom_on}({device.light_bottom_brightness}%, {device.light_bottom_color_kelvin}K)"
+    async def _connected(self, ble_device: BLEDevice) -> BleakClient:
+        self._cancel_idle()
+        if self._client is None or not self._client.is_connected:
+            _LOGGER.debug("Connecting to %s", ble_device.address)
+            client = await establish_connection(
+                BleakClientWithServiceCache,
+                ble_device,
+                self._name,
+                disconnected_callback=self._disconnected,
+                max_attempts=3,
             )
+            self._client = client
+            await self._subscribe(client)
+        return self._client
 
-            return device
-            
-        except BleakError as e:
-            self.logger.error(f"BLE error reading data: {e}")
-            raise
-        except Exception as e:
-            self.logger.error(f"Unexpected error reading status: {e}")
-            raise
-
-    async def update_device(self, ble_device: BLEDevice, max_retries: int = 2) -> BerbelDevice:
-        """Connects to device via BLE and retrieves relevant data."""
-        self.logger.info(f"BLE-Client: update_device called - Device: {ble_device.address}")
-        
-        if ble_device is None:
-            raise ValueError("BLEDevice cannot be None")
-        
-        last_exception = None
-        for attempt in range(1, max_retries + 1):
+    async def _subscribe(self, client: BleakClient) -> None:
+        """Ask the hood to indicate changes; a hood without them is only polled."""
+        for uuid in NOTIFY_CHARS:
             try:
-                async with self._connection_lock:
-                    client = await self._ensure_connection(ble_device)
-                    
-                    device = BerbelDevice(
-                        name=ble_device.name or "",
-                        address=ble_device.address
-                    )
-                    
-                    self.logger.debug(f"BLE-Client: Reading status data... (attempt {attempt}/{max_retries})")
-                    device = await self._get_status(client, device)
-                    
-                    self.logger.info("BLE-Client: Data query successful")
-                    return device
-                    
-            except Exception as e:
-                last_exception = e
-                self.logger.warning(f"BLE-Client: Status update attempt {attempt}/{max_retries} failed: {e}")
-                
-                # Immediately disconnect on connection errors
-                if isinstance(e, BleakError):
-                    await self._disconnect_internal()
-                
-                # Short pause before next attempt
-                if attempt < max_retries:
-                    await asyncio.sleep(1)
-        
-        # Last attempt failed - disconnect connection
-        await self._disconnect_internal()
-        self.logger.error(f"BLE-Client: All {max_retries} status update attempts failed")
-        raise last_exception if last_exception else RuntimeError("Status update failed")
+                await client.start_notify(uuid, self._indication)
+            except Exception as err:
+                _LOGGER.debug("No indications on %s: %s", uuid[:8], err)
 
-    async def _execute_command(self, ble_device: BLEDevice, command: bytes) -> None:
-        """Executes a command on the BLE device with optimized connection."""
-        self.logger.info(f"BLE-Client: _execute_command called - Device: {ble_device.address}, Command: {command.hex()}")
-        
-        if ble_device is None:
-            raise ValueError("BLEDevice cannot be None")
-        
-        validate_command_length(command)
-        self.logger.debug(f"BLE-Client: Command length validated: {len(command)} bytes")
-        
-        async with self._connection_lock:
-            try:
-                client = await self._ensure_connection(ble_device)
-                
-                # Short wait for BLE stability
-                await asyncio.sleep(COMMAND_DELAY)
-                
-                self.logger.debug(f"BLE-Client: Sending command to UUID: {WRITE_COMMANDS}")
-                await client.write_gatt_char(WRITE_COMMANDS, command)
-                self.logger.debug(f"BLE-Client: Command written successfully")
-                
-                self.logger.info(f"BLE-Client: Command {command.hex()} sent successfully")
-                
-            except Exception as e:
-                self.logger.error(f"BLE-Client: Command execution failed: {e}")
-                # Disconnect on errors
-                await self._disconnect_internal()
-                raise
+    def _indication(self, char: BleakGATTCharacteristic, data: bytearray) -> None:
+        uuid = char.uuid.lower()
+        if uuid not in NOTIFY_CHARS:
+            return
+        self._frames[uuid] = bytes(data)
+        if CHAR_STATUS not in self._frames or self.on_state is None:
+            return
+        self.on_state(self._state())
 
-    async def _execute_command_with_status(self, ble_device: BLEDevice, command: bytes) -> BerbelDevice:
-        """Executes a command and immediately reads status in one connection."""
-        self.logger.info(f"BLE-Client: _execute_command_with_status called - Device: {ble_device.address}")
-        
-        if ble_device is None:
-            raise ValueError("BLEDevice cannot be None")
-        
-        validate_command_length(command)
-        
-        async with self._connection_lock:
-            try:
-                client = await self._ensure_connection(ble_device)
-                
-                # Send command
-                await asyncio.sleep(COMMAND_DELAY)
-                await client.write_gatt_char(WRITE_COMMANDS, command)
-                self.logger.debug(f"BLE-Client: Command sent: {command.hex()}")
-                
-                # Wait briefly for device to update status
-                await asyncio.sleep(0.2)
-                
-                # Read status
-                device = BerbelDevice(
-                    name=ble_device.name or "",
-                    address=ble_device.address
-                )
-                device = await self._get_status(client, device)
-                
-                self.logger.info(f"BLE-Client: Command and status update successful")
-                return device
-                
-            except Exception as e:
-                self.logger.error(f"BLE-Client: Command+status failed: {e}")
-                await self._disconnect_internal()
-                raise
-
-    # === OPTIMIZED LIGHT CONTROL ===
-    
-    async def set_light_top_on(self, ble_device: BLEDevice, on: bool = True) -> None:
-        """Turns the top light on or off while maintaining bottom light state."""
-        # Fast method: Read current status and then command in one connection
-        async with self._connection_lock:
-            try:
-                client = await self._ensure_connection(ble_device)
-                
-                # Read status
-                device = BerbelDevice(name=ble_device.name or "", address=ble_device.address)
-                device = await self._get_status(client, device)
-                
-                # Generate command
-                current_bottom = device.light_bottom_brightness if device.light_bottom_on else 0
-                top_brightness = 100 if on else 0
-                
-                command = create_light_brightness_command_from_percentage(
-                    top_percentage=top_brightness,
-                    bottom_percentage=current_bottom
-                )
-                
-                # Send command
-                await asyncio.sleep(COMMAND_DELAY)
-                await client.write_gatt_char(WRITE_COMMANDS, command)
-                
-                self.logger.info(f"BLE-Client: Top light turned {'on' if on else 'off'}")
-                
-            except Exception as e:
-                self.logger.error(f"BLE-Client: Top light switching failed: {e}")
-                await self._disconnect_internal()
-                raise
-
-    async def set_light_bottom_on(self, ble_device: BLEDevice, on: bool = True) -> None:
-        """Turns the bottom light on or off while maintaining top light state."""
-        async with self._connection_lock:
-            try:
-                client = await self._ensure_connection(ble_device)
-                
-                # Read status
-                device = BerbelDevice(name=ble_device.name or "", address=ble_device.address)
-                device = await self._get_status(client, device)
-                
-                # Generate command
-                current_top = device.light_top_brightness if device.light_top_on else 0
-                bottom_brightness = 100 if on else 0
-                
-                command = create_light_brightness_command_from_percentage(
-                    top_percentage=current_top,
-                    bottom_percentage=bottom_brightness
-                )
-                
-                # Send command
-                await asyncio.sleep(COMMAND_DELAY)
-                await client.write_gatt_char(WRITE_COMMANDS, command)
-                
-                self.logger.info(f"BLE-Client: Bottom light turned {'on' if on else 'off'}")
-                
-            except Exception as e:
-                self.logger.error(f"BLE-Client: Bottom light switching failed: {e}")
-                await self._disconnect_internal()
-                raise
-
-    async def set_both_lights_on(self, ble_device: BLEDevice, on: bool = True) -> None:
-        """Turns both lights on or off."""
-        top_brightness = 100 if on else 0
-        bottom_brightness = 100 if on else 0
-        
-        command = create_light_brightness_command_from_percentage(
-            top_percentage=top_brightness,
-            bottom_percentage=bottom_brightness
+    def _state(self) -> BerbelState:
+        return BerbelState.from_frames(
+            self._frames.get(CHAR_STATUS, b""),
+            self._frames.get(CHAR_STATE, b""),
+            self._frames.get(CHAR_SETTINGS, b""),
         )
-        await self._execute_command(ble_device, command)
 
-    async def set_light_top_brightness(self, ble_device: BLEDevice, brightness_percentage: int) -> None:
-        """Sets the brightness of the top light (0-100%) - optimized."""
-        self.logger.info(f"BLE-Client: set_light_top_brightness called - Brightness: {brightness_percentage}%, Device: {ble_device.address}")
-        
-        if not 0 <= brightness_percentage <= 100:
-            raise ValueError("brightness_percentage must be between 0 and 100")
-        
-        # Optimized version: Read status and command in one connection
-        async with self._connection_lock:
+    def _disconnected(self, client: BleakClient) -> None:
+        if client is not self._client:
+            return  # we closed it ourselves, or an older connection
+        _LOGGER.debug("Connection to the hood dropped")
+        self._client = None
+        self._cancel_idle()
+        if self.on_disconnect is not None:
+            self.on_disconnect()
+
+    def _cancel_idle(self) -> None:
+        if self._idle:
+            self._idle.cancel()
+            self._idle = None
+
+    def release_after(self, delay: float = IDLE_DISCONNECT) -> None:
+        """Disconnect after ``delay`` seconds without traffic."""
+        self._cancel_idle()
+        if self.keep_connected:
+            return
+        if self._client is not None:
+            self._idle = asyncio.get_running_loop().call_later(delay, self._start_idle_disconnect)
+
+    def _start_idle_disconnect(self) -> None:
+        self._idle = None
+        self._idle_task = asyncio.get_running_loop().create_task(self._idle_disconnect())
+
+    async def _idle_disconnect(self) -> None:
+        # An operation that is running now schedules its own release afterwards.
+        if not self.lock.locked():
+            await self.disconnect()
+
+    async def disconnect(self) -> None:
+        self._cancel_idle()
+        client, self._client = self._client, None
+        if client is not None:
             try:
-                client = await self._ensure_connection(ble_device)
-                
-                # Read status to maintain bottom light
-                device = BerbelDevice(name=ble_device.name or "", address=ble_device.address)
-                device = await self._get_status(client, device)
-                
-                current_bottom = device.light_bottom_brightness if device.light_bottom_on else 0
-                self.logger.debug(f"BLE-Client: Current bottom brightness: {current_bottom}%")
-                
-                command = create_light_brightness_command_from_percentage(
-                    top_percentage=brightness_percentage,
-                    bottom_percentage=current_bottom
-                )
-                self.logger.debug(f"BLE-Client: Light command generated: {command.hex()}")
-                
-                # Send command
-                await asyncio.sleep(COMMAND_DELAY)
-                await client.write_gatt_char(WRITE_COMMANDS, command)
-                
-                self.logger.info(f"BLE-Client: Top brightness set to {brightness_percentage}%")
-                
-            except Exception as e:
-                self.logger.error(f"BLE-Client: Setting top brightness failed: {e}")
-                await self._disconnect_internal()
-                raise
+                await client.disconnect()
+            except Exception as err:
+                _LOGGER.debug("Disconnect error: %s", err)
 
-    async def set_light_bottom_brightness(self, ble_device: BLEDevice, brightness_percentage: int) -> None:
-        """Sets the brightness of the bottom light (0-100%) - optimized."""
-        self.logger.info(f"BLE-Client: set_light_bottom_brightness called - Brightness: {brightness_percentage}%, Device: {ble_device.address}")
-        
-        if not 0 <= brightness_percentage <= 100:
-            raise ValueError("brightness_percentage must be between 0 and 100")
-        
-        async with self._connection_lock:
+    async def _run(self, ble_device: BLEDevice, func, retry: bool = True):
+        """Run ``func`` on a connection; reconnect and retry once if allowed.
+
+        Only operations that are safe to repeat (reads, settings writes) retry.
+        """
+        attempts = 2 if retry else 1
+        for attempt in range(attempts):
             try:
-                client = await self._ensure_connection(ble_device)
-                
-                # Read status to maintain top light
-                device = BerbelDevice(name=ble_device.name or "", address=ble_device.address)
-                device = await self._get_status(client, device)
-                
-                current_top = device.light_top_brightness if device.light_top_on else 0
-                self.logger.debug(f"BLE-Client: Current top brightness: {current_top}%")
-                
-                command = create_light_brightness_command_from_percentage(
-                    top_percentage=current_top,
-                    bottom_percentage=brightness_percentage
-                )
-                self.logger.debug(f"BLE-Client: Light command generated: {command.hex()}")
-                
-                # Send command
-                await asyncio.sleep(COMMAND_DELAY)
-                await client.write_gatt_char(WRITE_COMMANDS, command)
-                
-                self.logger.info(f"BLE-Client: Bottom brightness set to {brightness_percentage}%")
-                
-            except Exception as e:
-                self.logger.error(f"BLE-Client: Setting bottom brightness failed: {e}")
-                await self._disconnect_internal()
-                raise
+                result = await func(await self._connected(ble_device))
+            except Exception as err:
+                await self.disconnect()
+                if attempt + 1 >= attempts:
+                    raise
+                _LOGGER.debug("Retrying after error: %r", err)
+                # e.g. BlueZ "InProgress" while the adapter is busy scanning
+                await asyncio.sleep(RETRY_DELAY)
+            else:
+                self.release_after()
+                return result
+        raise AssertionError("unreachable")  # pragma: no cover
 
-    async def set_both_lights_brightness(self, ble_device: BLEDevice, top_brightness: int, bottom_brightness: int) -> None:
-        """Sets the brightness of both lights simultaneously (0-100%)."""
-        if not 0 <= top_brightness <= 100:
-            raise ValueError("top_brightness must be between 0 and 100")
-        if not 0 <= bottom_brightness <= 100:
-            raise ValueError("bottom_brightness must be between 0 and 100")
-        
-        command = create_light_brightness_command_from_percentage(
-            top_percentage=top_brightness, 
-            bottom_percentage=bottom_brightness
-        )
-        await self._execute_command(ble_device, command)
+    @staticmethod
+    async def _read(client: BleakClient, uuid: str) -> bytes:
+        async with asyncio.timeout(GATT_TIMEOUT):
+            return bytes(await client.read_gatt_char(uuid))
 
-    # === COLOR CONTROL (simplified) ===
-    
-    async def set_light_top_color(self, ble_device: BLEDevice, color_percentage: int) -> None:
-        """Sets the color of the top light (0-100%, 0=6500K, 100=2700K)."""
-        if not 0 <= color_percentage <= 100:
-            raise ValueError("color_percentage must be between 0 and 100")
-        
-        color_value = int(color_percentage * 255 / 100)
-        
-        async with self._connection_lock:
+    @staticmethod
+    async def _write(client: BleakClient, uuid: str, data: bytes) -> None:
+        async with asyncio.timeout(GATT_TIMEOUT):
+            await client.write_gatt_char(uuid, data, response=True)
+
+    async def read_state(self, ble_device: BLEDevice) -> BerbelState:
+        async def _read(client: BleakClient) -> BerbelState:
+            status = await self._read(client, CHAR_STATUS)
+            state: bytes
+            settings: bytes
             try:
-                client = await self._ensure_connection(ble_device)
-                
-                # Read current color values
-                current_colors = await client.read_gatt_char(READ_WRITE_LIGHT_COLOR)
-                new_colors = bytearray(current_colors)
-                if len(new_colors) > COLOR_TOP_BYTE:
-                    new_colors[COLOR_TOP_BYTE] = color_value
-                
-                await client.write_gatt_char(READ_WRITE_LIGHT_COLOR, bytes(new_colors))
-                self.logger.info(f"Top light color set to {color_percentage}%")
-                
-            except Exception as e:
-                self.logger.error(f"BLE-Client: Setting top color failed: {e}")
-                await self._disconnect_internal()
-                raise
-
-    async def set_light_bottom_color(self, ble_device: BLEDevice, color_percentage: int) -> None:
-        """Sets the color of the bottom light (0-100%, 0=6500K, 100=2700K)."""
-        if not 0 <= color_percentage <= 100:
-            raise ValueError("color_percentage must be between 0 and 100")
-        
-        color_value = int(color_percentage * 255 / 100)
-        
-        async with self._connection_lock:
+                state = await self._read(client, CHAR_STATE)
+            except Exception:
+                state = b""
             try:
-                client = await self._ensure_connection(ble_device)
-                
-                # Read current color values
-                current_colors = await client.read_gatt_char(READ_WRITE_LIGHT_COLOR)
-                new_colors = bytearray(current_colors)
-                if len(new_colors) > COLOR_BOTTOM_BYTE:
-                    new_colors[COLOR_BOTTOM_BYTE] = color_value
-                
-                await client.write_gatt_char(READ_WRITE_LIGHT_COLOR, bytes(new_colors))
-                self.logger.info(f"Bottom light color set to {color_percentage}%")
-                
-            except Exception as e:
-                self.logger.error(f"BLE-Client: Setting bottom color failed: {e}")
-                await self._disconnect_internal()
-                raise
+                settings = await self._read(client, CHAR_SETTINGS)
+            except Exception:
+                settings = b""
+            self._frames[CHAR_STATUS] = status
+            if state:
+                self._frames[CHAR_STATE] = state
+            if settings:
+                self._frames[CHAR_SETTINGS] = settings
+            result = BerbelState.from_frames(status, state, settings)
+            _LOGGER.debug("Status %s state %s -> %s", result.raw_status, result.raw_state, result)
+            return result
 
-    async def set_both_lights_color(self, ble_device: BLEDevice, top_color_percentage: int, bottom_color_percentage: int) -> None:
-        """Sets the color of both lights simultaneously (0-100%, 0=6500K, 100=2700K)."""
-        if not 0 <= top_color_percentage <= 100 or not 0 <= bottom_color_percentage <= 100:
-            raise ValueError("Color values must be between 0 and 100")
-        
-        top_color_value = int(top_color_percentage * 255 / 100)
-        bottom_color_value = int(bottom_color_percentage * 255 / 100)
-        
-        async with self._connection_lock:
+        return await self._run(ble_device, _read)
+
+    async def read_device_type(self, ble_device: BLEDevice) -> str:
+        async def _read(client: BleakClient) -> str:
+            raw = await self._read(client, CHAR_DEVICE_TYPE)
+            return parse_device_type(raw)
+
+        return await self._run(ble_device, _read)
+
+    async def press(self, ble_device: BLEDevice, code: int, hold: float = BUTTON_HOLD) -> None:
+        async def _press(client: BleakClient) -> None:
+            _LOGGER.debug("Pressing button 0x%02x", code)
+            await self._write(client, CHAR_BUTTON, bytes([0x00, code]))
             try:
-                client = await self._ensure_connection(ble_device)
-                
-                # Read current color values
-                current_colors = await client.read_gatt_char(READ_WRITE_LIGHT_COLOR)
-                new_colors = bytearray(current_colors)
-                if len(new_colors) > max(COLOR_BOTTOM_BYTE, COLOR_TOP_BYTE):
-                    new_colors[COLOR_BOTTOM_BYTE] = bottom_color_value
-                    new_colors[COLOR_TOP_BYTE] = top_color_value
-                
-                await client.write_gatt_char(READ_WRITE_LIGHT_COLOR, bytes(new_colors))
-                
-                self.logger.info(f"Both light colors set: top {top_color_percentage}%, bottom {bottom_color_percentage}%")
-                
-            except Exception as e:
-                self.logger.error(f"BLE-Client: Setting both colors failed: {e}")
-                await self._disconnect_internal()
-                raise
+                await asyncio.sleep(hold)
+            finally:
+                # Always release, so a failed or cancelled press never leaves a key held.
+                await self._write(client, CHAR_BUTTON, b"\x00\x00")
 
-    # === FAN CONTROL ===
-    
-    async def set_fan_level(self, ble_device: BLEDevice, level: int) -> None:
-        """Sets the fan level (0=off, 1-3)."""
-        self.logger.info(f"BLE-Client: set_fan_level called - Level: {level}, Device: {ble_device.address}")
-        
-        if not 0 <= level <= 3:
-            raise ValueError("Fan level must be between 0 and 3")
-        
-        command_map = {
-            0: FanCommands.OFF,
-            1: FanCommands.LEVEL_1,
-            2: FanCommands.LEVEL_2,
-            3: FanCommands.LEVEL_3
-        }
-        
-        command = command_map[level]
-        self.logger.debug(f"BLE-Client: Fan command generated: {command.hex()}")
-        await self._execute_command(ble_device, command)
+        # A press is not repeated: the hood may have acted on the first one.
+        await self._run(ble_device, _press, retry=False)
 
-    # === CONVENIENCE METHODS ===
-    
-    async def turn_light_top_on(self, ble_device: BLEDevice) -> None:
-        """Turns the top light on."""
-        await self.set_light_top_on(ble_device, True)
+    async def write_setting(self, ble_device: BLEDevice, index: int, value: int) -> None:
+        """Read f006f007, change one byte, write the whole array back."""
 
-    async def turn_light_top_off(self, ble_device: BLEDevice) -> None:
-        """Turns the top light off."""
-        await self.set_light_top_on(ble_device, False)
+        async def _write(client: BleakClient) -> None:
+            data = bytearray(await self._read(client, CHAR_SETTINGS))
+            if len(data) <= index:
+                raise ValueError(f"settings frame too short ({len(data)} bytes)")
+            data[index] = value
+            _LOGGER.debug("Writing settings %s", data.hex())
+            await self._write(client, CHAR_SETTINGS, bytes(data))
 
-    async def turn_light_bottom_on(self, ble_device: BLEDevice) -> None:
-        """Turns the bottom light on."""
-        await self.set_light_bottom_on(ble_device, True)
-
-    async def turn_light_bottom_off(self, ble_device: BLEDevice) -> None:
-        """Turns the bottom light off."""
-        await self.set_light_bottom_on(ble_device, False)
-
-    async def turn_both_lights_on(self, ble_device: BLEDevice) -> None:
-        """Turns both lights on."""
-        await self.set_both_lights_on(ble_device, True)
-
-    async def turn_both_lights_off(self, ble_device: BLEDevice) -> None:
-        """Turns both lights off."""
-        await self.set_both_lights_on(ble_device, False)
-
-    async def turn_fan_off(self, ble_device: BLEDevice) -> None:
-        """Turns the fan off."""
-        await self.set_fan_level(ble_device, 0)
-
-    # === KELVIN HELPERS ===
-    
-    async def set_light_top_color_kelvin(self, ble_device: BLEDevice, kelvin: int) -> None:
-        """Sets the color temperature of the top light in Kelvin."""
-        if not MIN_KELVIN <= kelvin <= MAX_KELVIN:
-            raise ValueError(f"Kelvin must be between {MIN_KELVIN} and {MAX_KELVIN}")
-        
-        # Convert Kelvin to percentage (2700K = 100%, 6500K = 0%)
-        percentage = int(100 * (MAX_KELVIN - kelvin) / (MAX_KELVIN - MIN_KELVIN))
-        await self.set_light_top_color(ble_device, percentage)
-
-    async def set_light_bottom_color_kelvin(self, ble_device: BLEDevice, kelvin: int) -> None:
-        """Sets the color temperature of the bottom light in Kelvin."""
-        if not MIN_KELVIN <= kelvin <= MAX_KELVIN:
-            raise ValueError(f"Kelvin must be between {MIN_KELVIN} and {MAX_KELVIN}")
-        
-        # Convert Kelvin to percentage (2700K = 100%, 6500K = 0%)
-        percentage = int(100 * (MAX_KELVIN - kelvin) / (MAX_KELVIN - MIN_KELVIN))
-        await self.set_light_bottom_color(ble_device, percentage)
-
-    async def set_both_lights_color_kelvin(self, ble_device: BLEDevice, top_kelvin: int, bottom_kelvin: int) -> None:
-        """Sets the color temperature of both lights in Kelvin."""
-        if not MIN_KELVIN <= top_kelvin <= MAX_KELVIN:
-            raise ValueError(f"Top Kelvin must be between {MIN_KELVIN} and {MAX_KELVIN}")
-        if not MIN_KELVIN <= bottom_kelvin <= MAX_KELVIN:
-            raise ValueError(f"Bottom Kelvin must be between {MIN_KELVIN} and {MAX_KELVIN}")
-        
-        # Convert Kelvin to percentage
-        top_percentage = int(100 * (MAX_KELVIN - top_kelvin) / (MAX_KELVIN - MIN_KELVIN))
-        bottom_percentage = int(100 * (MAX_KELVIN - bottom_kelvin) / (MAX_KELVIN - MIN_KELVIN))
-        
-        await self.set_both_lights_color(ble_device, top_percentage, bottom_percentage)
-
-    # === CLEANUP ===
-    
-    async def disconnect(self):
-        """Manually disconnects the connection."""
-        await self._disconnect_internal() 
+        await self._run(ble_device, _write)

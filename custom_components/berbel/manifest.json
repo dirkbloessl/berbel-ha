@@ -1,22 +1,27 @@
 {
   "domain": "berbel",
-  "name": "Berbel Skyline Edge Base",
-  "version": "0.1.0", 
-  "documentation": "https://github.com/dirkbloessl/berbel-ha",
-  "issue_tracker": "https://github.com/dirkbloessl/berbel-ha/issues",
-  "codeowners": ["@dirkbloessl"],
-  "config_flow": true,
-  "dependencies": ["bluetooth"],
-  "requirements": ["bleak>=0.20.0", "bleak-retry-connector>=3.0.0"],
+  "name": "berbel hood (BLE)",
   "bluetooth": [
     {
-      "local_name": "SKE*"
+      "manufacturer_id": 36876,
+      "connectable": true
     },
     {
-      "local_name": "BERBEL*"
+      "local_name": "SKE*",
+      "connectable": true
     }
   ],
-  "iot_class": "local_push",
+  "codeowners": [
+    "@tak289"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "bluetooth_adapters"
+  ],
+  "documentation": "https://github.com/dirkbloessl/berbel-ha",
   "integration_type": "device",
-  "quality_scale": "silver"
-} 
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/dirkbloessl/berbel-ha/issues",
+  "requirements": [],
+  "version": "1.1.3"
+}

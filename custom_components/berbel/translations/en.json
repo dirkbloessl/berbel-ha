@@ -1,0 +1,184 @@
+{
+  "config": {
+    "step": {
+      "confirm": {
+        "title": "Add berbel hood",
+        "description": "Add the berbel hood **{name}**? Close the berbel app first: the hood accepts one Bluetooth connection at a time."
+      },
+      "user": {
+        "title": "Add berbel hood",
+        "description": "Pick your hood from the berbel hoods in Bluetooth range.",
+        "data": {
+          "address": "Hood"
+        }
+      },
+      "reconfigure": {
+        "title": "Change berbel hood",
+        "description": "Pick the hood this entry should control.",
+        "data": {
+          "address": "Hood"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect. Make sure the hood is powered, in range, and that the berbel app is not connected to it."
+    },
+    "abort": {
+      "already_configured": "This hood is already configured.",
+      "no_devices_found": "No berbel hood found in Bluetooth range.",
+      "not_supported": "This device is not a supported berbel hood.",
+      "reconfigure_successful": "The hood was changed."
+    },
+    "flow_title": "{name}"
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "berbel options",
+        "data": {
+          "fan_start_level": "Fan level when switched on",
+          "down_light_kelvin": "Down light colour temperature when switched on",
+          "ambient_light_kelvin": "Ambient light colour temperature when switched on",
+          "auto_lower": "Lower the hood automatically when starting the fan",
+          "keep_connected": "Keep connected for live updates (the berbel app cannot connect meanwhile)"
+        },
+        "data_description": {
+          "keep_connected": "Home Assistant holds the hood's only Bluetooth connection and shows every change at once. Switch it off to use the berbel app; changes then show up within 15 to 60 seconds."
+        }
+      }
+    }
+  },
+  "entity": {
+    "fan": {
+      "fan": {
+        "name": "Fan",
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "after_run": "After-run"
+            }
+          }
+        }
+      }
+    },
+    "light": {
+      "light_top": {
+        "name": "Ambient light"
+      },
+      "light_bottom": {
+        "name": "Down light"
+      }
+    },
+    "binary_sensor": {
+      "postrun": {
+        "name": "After-run"
+      },
+      "moving": {
+        "name": "Lift moving"
+      }
+    },
+    "sensor": {
+      "filter_saturation": {
+        "name": "Filter saturation"
+      }
+    },
+    "cover": {
+      "lift": {
+        "name": "Lift"
+      }
+    }
+  },
+  "exceptions": {
+    "not_reachable": {
+      "message": "The berbel hood {address} is not reachable over Bluetooth. Is it powered and is the berbel app disconnected?"
+    },
+    "update_failed": {
+      "message": "Could not read the berbel hood: {error}"
+    },
+    "command_failed": {
+      "message": "The berbel hood did not accept the command: {error}"
+    },
+    "after_run_fan_off": {
+      "message": "The fan is off, so there is no after-run to start."
+    }
+  },
+  "selector": {
+    "fan_start_level": {
+      "options": {
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "Power"
+      }
+    },
+    "lift": {
+      "options": {
+        "keep": "Unchanged",
+        "down": "Down (working position)",
+        "up": "Up (home position)"
+      }
+    },
+    "fan": {
+      "options": {
+        "keep": "Unchanged",
+        "off": "Off",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "Power"
+      }
+    },
+    "light_mode": {
+      "options": {
+        "keep": "Unchanged",
+        "on": "On",
+        "off": "Off"
+      }
+    }
+  },
+  "config_subentries": {
+    "scene": {
+      "entry_type": "Scene",
+      "initiate_flow": {
+        "user": "Add scene"
+      },
+      "step": {
+        "user": {
+          "title": "Add scene",
+          "description": "Lift, fan and lights in one action. Order when applied: lower, lights, fan, raise.",
+          "data": {
+            "name": "Name",
+            "lift": "Hood",
+            "fan": "Fan",
+            "down_light": "Down light",
+            "down_light_kelvin": "Down light colour temperature",
+            "ambient_light": "Ambient light",
+            "ambient_light_kelvin": "Ambient light colour temperature"
+          }
+        },
+        "reconfigure": {
+          "title": "Edit scene",
+          "description": "Lift, fan and lights in one action. Order when applied: lower, lights, fan, raise.",
+          "data": {
+            "name": "Name",
+            "lift": "Hood",
+            "fan": "Fan",
+            "down_light": "Down light",
+            "down_light_kelvin": "Down light colour temperature",
+            "ambient_light": "Ambient light",
+            "ambient_light_kelvin": "Ambient light colour temperature"
+          }
+        }
+      },
+      "abort": {
+        "reconfigure_successful": "Scene saved."
+      }
+    }
+  },
+  "issues": {
+    "not_advertising": {
+      "title": "berbel hood {name} is not reachable over Bluetooth",
+      "description": "The hood {name} has not sent any Bluetooth signal for 15 minutes, so Home Assistant cannot reach it.\n\nThe hood can stop advertising after a while. Press the **Bluetooth button** on the hood to switch Bluetooth on again; no new pairing is needed. Also make sure the berbel app is closed and the hood has power.\n\nThis message disappears by itself as soon as the hood is reachable again."
+    }
+  }
+}

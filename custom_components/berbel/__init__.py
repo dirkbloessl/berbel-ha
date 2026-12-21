@@ -1,125 +1,81 @@
-"""The Berbel integration."""
+"""The berbel hood integration (Bluetooth LE, remote key codes)."""
+
 from __future__ import annotations
 
-import logging
-from typing import Any
+from types import MappingProxyType
 
-import voluptuous as vol
-from bleak.backends.device import BLEDevice
-from homeassistant.components import bluetooth
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigSubentry
 from homeassistant.const import CONF_ADDRESS, Platform
-from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.exceptions import ConfigEntryNotReady
-from homeassistant.helpers import config_validation as cv
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 
-from .coordinator import BerbelDataUpdateCoordinator
-from .const import DOMAIN
+from .const import CONF_SCENES_CREATED, DOMAIN
+from .coordinator import BerbelConfigEntry, BerbelCoordinator
+from .scene_model import DEFAULT_SCENES, SUBENTRY_SCENE
 
-_LOGGER = logging.getLogger(__name__)
+PLATFORMS = [
+    Platform.BINARY_SENSOR,
+    Platform.COVER,
+    Platform.FAN,
+    Platform.LIGHT,
+    Platform.SCENE,
+    Platform.SENSOR,
+]
 
-PLATFORMS: list[Platform] = [Platform.FAN, Platform.LIGHT, Platform.BINARY_SENSOR]
 
-# Service schemas
-SERVICE_SET_IMMEDIATE_REFRESH_SCHEMA = vol.Schema({
-    vol.Required("enabled"): cv.boolean,
-})
-
-
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up Berbel from a config entry."""
-    address = entry.data[CONF_ADDRESS]
-    
-    # Get the Bluetooth device
-    ble_device = bluetooth.async_ble_device_from_address(hass, address.upper(), True)
-    if not ble_device:
-        raise ConfigEntryNotReady(
-            f"Could not find Berbel device with address {address}"
-        )
-
-    # Create the coordinator
-    coordinator = BerbelDataUpdateCoordinator(
-        hass, ble_device, entry.title or "Berbel"
-    )
-
-    # Fetch initial data so we have data when entities subscribe
+async def async_setup_entry(hass: HomeAssistant, entry: BerbelConfigEntry) -> bool:
+    """Set up a hood from a config entry."""
+    address = entry.data[CONF_ADDRESS].upper()
+    _async_create_default_scenes(hass, entry)
+    _async_remove_legacy_entities(hass, address)
+    coordinator = BerbelCoordinator(hass, entry, address)
     await coordinator.async_config_entry_first_refresh()
-
-    # Store the coordinator
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
-
-    # Set up platforms
+    entry.runtime_data = coordinator
+    coordinator.async_start()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-
-    # Register services
-    async def handle_set_immediate_refresh(call: ServiceCall) -> None:
-        """Handle set_immediate_refresh service call."""
-        enabled = call.data["enabled"]
-        # Apply to all coordinators
-        for coordinator in hass.data[DOMAIN].values():
-            if isinstance(coordinator, BerbelDataUpdateCoordinator):
-                coordinator.set_immediate_refresh(enabled)
-        _LOGGER.info("Set immediate refresh to %s for all Berbel devices", enabled)
-
-    async def handle_disconnect_ble(call: ServiceCall) -> None:
-        """Handle disconnect_ble service call."""
-        # Disconnect all coordinators
-        for coordinator in hass.data[DOMAIN].values():
-            if isinstance(coordinator, BerbelDataUpdateCoordinator):
-                await coordinator.client.disconnect()
-        _LOGGER.info("Disconnected BLE for all Berbel devices")
-
-    # Register services only once
-    if not hass.services.has_service(DOMAIN, "set_immediate_refresh"):
-        hass.services.async_register(
-            DOMAIN,
-            "set_immediate_refresh",
-            handle_set_immediate_refresh,
-            schema=SERVICE_SET_IMMEDIATE_REFRESH_SCHEMA,
-        )
-
-    if not hass.services.has_service(DOMAIN, "disconnect_ble"):
-        hass.services.async_register(
-            DOMAIN,
-            "disconnect_ble",
-            handle_disconnect_ble,
-        )
-
+    entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload a config entry."""
-    # Get the coordinator
-    coordinator = hass.data[DOMAIN][entry.entry_id]
-    
-    # Clean up the coordinator and BLE connection
-    await coordinator.async_cleanup()
-    
-    # Unload platforms
-    if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        hass.data[DOMAIN].pop(entry.entry_id)
+# Entities of 1.0 that the lift cover replaced: (platform, key of the unique ID).
+LEGACY_ENTITIES = (("button", "raise"), ("button", "lower"), ("sensor", "lift_position"))
 
-    # Remove services if no more entries
-    if not hass.data[DOMAIN]:
-        hass.services.async_remove(DOMAIN, "set_immediate_refresh")
-        hass.services.async_remove(DOMAIN, "disconnect_ble")
 
+@callback
+def _async_remove_legacy_entities(hass: HomeAssistant, address: str) -> None:
+    """Remove entities that 1.0 created and later versions no longer provide."""
+    registry = er.async_get(hass)
+    for platform, key in LEGACY_ENTITIES:
+        if entity_id := registry.async_get_entity_id(platform, DOMAIN, f"{address}_{key}"):
+            registry.async_remove(entity_id)
+
+
+@callback
+def _async_create_default_scenes(hass: HomeAssistant, entry: BerbelConfigEntry) -> None:
+    """Add the default scenes once; afterwards they belong to the user."""
+    if entry.data.get(CONF_SCENES_CREATED):
+        return
+    for title, data in DEFAULT_SCENES.items():
+        hass.config_entries.async_add_subentry(
+            entry,
+            ConfigSubentry(
+                data=MappingProxyType(data),
+                subentry_type=SUBENTRY_SCENE,
+                title=title,
+                unique_id=None,
+            ),
+        )
+    hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_SCENES_CREATED: True})
+
+
+async def _async_reload(hass: HomeAssistant, entry: BerbelConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: BerbelConfigEntry) -> bool:
+    """Unload a config entry and release the Bluetooth connection."""
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unload_ok:
+        entry.runtime_data.async_stop()
+        await entry.runtime_data.client.disconnect()
     return unload_ok
-
-
-async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
-    """Migrate old entry."""
-    _LOGGER.debug("Migrating from version %s", config_entry.version)
-
-    if config_entry.version > 1:
-        # This means the user has downgraded from a future version
-        return False
-
-    if config_entry.version == 1:
-        # No migration needed for version 1
-        pass
-
-    _LOGGER.info("Migration to version %s successful", config_entry.version)
-
-    return True 

@@ -1,0 +1,38 @@
+name: New hood model
+description: Help add support for a berbel hood that is not supported yet.
+labels: [new model]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Thank you! Please run `tools/berbel_capture.py` as described in the README
+        ("Adding support for your hood") and attach the file it writes. The script only
+        reads from the hood and removes the Bluetooth address and serial numbers.
+        Please look through the file before you attach it.
+  - type: input
+    id: model
+    attributes:
+      label: Exact model name
+      description: From the type plate, the manual or the berbel app.
+      placeholder: Skyline Edge Play
+    validations:
+      required: true
+  - type: textarea
+    id: features
+    attributes:
+      label: Features of your hood
+      description: Fan levels, lights (colour temperature, RGB), lift, sound, filter display, and so on.
+    validations:
+      required: true
+  - type: textarea
+    id: capture
+    attributes:
+      label: Capture file
+      description: Drag berbel-capture.json here.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: What you did during the capture
+      description: For example "12 s fan 1, 20 s fan 2, 31 s light on". The notes in the file help too.

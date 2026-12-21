@@ -1,0 +1,184 @@
+{
+  "config": {
+    "step": {
+      "confirm": {
+        "title": "berbel Haube hinzufügen",
+        "description": "Die berbel Haube **{name}** hinzufügen? Schließe zuerst die berbel App: die Haube erlaubt nur eine Bluetooth-Verbindung gleichzeitig."
+      },
+      "user": {
+        "title": "berbel Haube hinzufügen",
+        "description": "Wähle deine Haube aus den berbel Hauben in Bluetooth-Reichweite.",
+        "data": {
+          "address": "Haube"
+        }
+      },
+      "reconfigure": {
+        "title": "berbel Haube ändern",
+        "description": "Wähle die Haube, die dieser Eintrag steuern soll.",
+        "data": {
+          "address": "Haube"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung fehlgeschlagen. Haube eingeschaltet, in Reichweite und berbel App getrennt?"
+    },
+    "abort": {
+      "already_configured": "Diese Haube ist bereits eingerichtet.",
+      "no_devices_found": "Keine berbel Haube in Bluetooth-Reichweite gefunden.",
+      "not_supported": "Dieses Gerät ist keine unterstützte berbel Haube.",
+      "reconfigure_successful": "Die Haube wurde geändert."
+    },
+    "flow_title": "{name}"
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "berbel Optionen",
+        "data": {
+          "fan_start_level": "Lüfterstufe beim Einschalten",
+          "down_light_kelvin": "Farbtemperatur Downlights beim Einschalten",
+          "ambient_light_kelvin": "Farbtemperatur Ambientelicht beim Einschalten",
+          "auto_lower": "Haube beim Einschalten des Lüfters automatisch absenken",
+          "keep_connected": "Verbindung für Live-Updates halten (die berbel App kann sich dann nicht verbinden)"
+        },
+        "data_description": {
+          "keep_connected": "Home Assistant hält die einzige Bluetooth-Verbindung der Haube und zeigt jede Änderung sofort. Zum Benutzen der berbel App ausschalten; Änderungen erscheinen dann innerhalb von 15 bis 60 Sekunden."
+        }
+      }
+    }
+  },
+  "entity": {
+    "fan": {
+      "fan": {
+        "name": "Lüfter",
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "after_run": "Nachlauf"
+            }
+          }
+        }
+      }
+    },
+    "light": {
+      "light_top": {
+        "name": "Ambientelicht"
+      },
+      "light_bottom": {
+        "name": "Downlight"
+      }
+    },
+    "binary_sensor": {
+      "postrun": {
+        "name": "Nachlauf"
+      },
+      "moving": {
+        "name": "Lift fährt"
+      }
+    },
+    "sensor": {
+      "filter_saturation": {
+        "name": "Filtersättigung"
+      }
+    },
+    "cover": {
+      "lift": {
+        "name": "Lift"
+      }
+    }
+  },
+  "exceptions": {
+    "not_reachable": {
+      "message": "Die berbel Haube {address} ist per Bluetooth nicht erreichbar. Ist sie eingeschaltet und die berbel App getrennt?"
+    },
+    "update_failed": {
+      "message": "Die berbel Haube konnte nicht gelesen werden: {error}"
+    },
+    "command_failed": {
+      "message": "Die berbel Haube hat den Befehl nicht angenommen: {error}"
+    },
+    "after_run_fan_off": {
+      "message": "Der Lüfter ist aus, es gibt keinen Nachlauf zu starten."
+    }
+  },
+  "selector": {
+    "fan_start_level": {
+      "options": {
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "Power"
+      }
+    },
+    "lift": {
+      "options": {
+        "keep": "Unverändert",
+        "down": "Unten (Arbeitsposition)",
+        "up": "Oben (Ruheposition)"
+      }
+    },
+    "fan": {
+      "options": {
+        "keep": "Unverändert",
+        "off": "Aus",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "Power"
+      }
+    },
+    "light_mode": {
+      "options": {
+        "keep": "Unverändert",
+        "on": "An",
+        "off": "Aus"
+      }
+    }
+  },
+  "config_subentries": {
+    "scene": {
+      "entry_type": "Szene",
+      "initiate_flow": {
+        "user": "Szene hinzufügen"
+      },
+      "step": {
+        "user": {
+          "title": "Szene hinzufügen",
+          "description": "Lift, Lüfter und Licht mit einer Aktion. Reihenfolge: absenken, Licht, Lüfter, hochfahren.",
+          "data": {
+            "name": "Name",
+            "lift": "Haube",
+            "fan": "Lüfter",
+            "down_light": "Downlights",
+            "down_light_kelvin": "Farbtemperatur Downlights",
+            "ambient_light": "Ambientelicht",
+            "ambient_light_kelvin": "Farbtemperatur Ambientelicht"
+          }
+        },
+        "reconfigure": {
+          "title": "Szene bearbeiten",
+          "description": "Lift, Lüfter und Licht mit einer Aktion. Reihenfolge: absenken, Licht, Lüfter, hochfahren.",
+          "data": {
+            "name": "Name",
+            "lift": "Haube",
+            "fan": "Lüfter",
+            "down_light": "Downlights",
+            "down_light_kelvin": "Farbtemperatur Downlights",
+            "ambient_light": "Ambientelicht",
+            "ambient_light_kelvin": "Farbtemperatur Ambientelicht"
+          }
+        }
+      },
+      "abort": {
+        "reconfigure_successful": "Szene gespeichert."
+      }
+    }
+  },
+  "issues": {
+    "not_advertising": {
+      "title": "berbel Haube {name} ist über Bluetooth nicht erreichbar",
+      "description": "Die Haube {name} hat seit 15 Minuten kein Bluetooth-Signal gesendet, daher kann Home Assistant sie nicht erreichen.\n\nDie Haube kann nach einiger Zeit aufhören, sich per Bluetooth zu melden. Drücke die **Bluetooth-Taste** an der Haube, um Bluetooth wieder einzuschalten; ein erneutes Koppeln ist nicht nötig. Achte außerdem darauf, dass die berbel App geschlossen ist und die Haube Strom hat.\n\nDiese Meldung verschwindet von selbst, sobald die Haube wieder erreichbar ist."
+    }
+  }
+}
